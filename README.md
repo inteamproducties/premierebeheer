@@ -14,7 +14,7 @@ Persoonlijke velden: `{naam}`, `{voorstelling}`, `{premiere}`, `{datum}`, `{loca
 
 ## Gegevens en compatibiliteit
 
-Bestaande Jamie-gasten, reservaties, evenementcodes en links blijven geldig. De repositorynaam en bestaande openbare routes blijven behouden om links niet te breken. De interface heet InTeam Premièrebeheer.
+Bestaande Jamie-gasten, reservaties, evenementcodes en links blijven geldig. Het algemene beheer is gepubliceerd onder de repositorynaam premierebeheer. De interface heet InTeam Premièrebeheer.
 
 De private Sheet bevat Gasten, Evenementen, Instellingen, Mailwachtrij en Logboek. Evenementen behoudt kolommen A:H en gebruikt aanvullend I **Voorstelling** en J **Mailopmaak** (JSON). Oude Jamie-rijen zonder I/J krijgen automatisch een titel en standaardopmaak. Een ontwerp aanpassen verandert geen bestaande reservaties. Houd kolom J intact en gebruik de visuele editor.
 

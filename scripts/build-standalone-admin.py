@@ -5,7 +5,7 @@ root = Path(__file__).resolve().parents[1]
 source = (root / 'apps-script/Admin.html').read_text()
 engine = (root / 'apps-script/MailTemplate.gs').read_text()
 source = source.replace('<?!= createMailEngine_().render ? createMailEngine_.toString() : "" ?>', engine)
-(root / 'beheer-demo.html').write_text(source.replace("let ADMIN_SESSION='<?= session ?>';", "let ADMIN_SESSION='';").replace('https://inteamproducties.github.io/jamie-premiere/assets/', 'assets/'))
+(root / 'beheer-demo.html').write_text(source.replace("let ADMIN_SESSION='<?= session ?>';", "let ADMIN_SESSION='';").replace('https://inteamproducties.github.io/premierebeheer/assets/', 'assets/'))
 source = source.replace("let ADMIN_SESSION='<?= session ?>';", "let ADMIN_SESSION='';")
 config = (root / 'config.js').read_text()
 source = source.replace('<script>\n', '<script>\n' + config + '\nwindow.JAMIE_ADMIN_STANDALONE=true;</script>\n<script>\n', 1)

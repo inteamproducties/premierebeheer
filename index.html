@@ -1,5 +1,6 @@
 <!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>InTeam · Première</title><style>html,body{margin:0;background:#142e36;color:white;font:17px Arial,sans-serif}iframe{display:block;width:100%;height:1600px;border:0}p{padding:24px}a{color:#f2ce9b}</style></head><body><p id="message">De live uitnodigingspagina wordt nog gekoppeld.<br><br><a href="demo.html?demo=1">Bekijk de persoonlijke uitnodiging</a><br><br><a href="beheer-demo.html">Probeer het gastenbeheer</a><br><br>Beide voorbeelden gebruiken fictieve gegevens en versturen geen mails.</p><script src="config.js?v=20261207-inteam"></script><script>
 const token=new URLSearchParams(location.search).get('uitnodiging');
+if(!token)location.replace(new URL('beheer.html',location.href).href);
 if(window.JAMIE_CONFIG?.appsScriptUrl && token && /^[a-f0-9-]{72}$/.test(token)){
  const url=new URL(window.JAMIE_CONFIG.appsScriptUrl);
  if(url.origin==='https://script.google.com'&&/^\/macros\/s\/[^/]+\/exec$/.test(url.pathname)){
