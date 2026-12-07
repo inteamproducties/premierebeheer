@@ -76,7 +76,7 @@ async function start(){
  try{
  if(typeof google!=='undefined'&&google.script?.run){const loc=await new Promise(resolve=>google.script.url.getLocation(resolve));token=loc.parameter.uitnodiging||'';}
  else{const q=new URLSearchParams(location.search);token=q.get('uitnodiging')||'';demo=q.get('demo')==='1';}
- if(demo){$('demo').hidden=false;render({name:'Jan',max:2,count:2,status:'',companions:'',closed:false,event:{title:'Everybody’s Talking About Jamie',design:{background:'#321854',accent:'#efb9da',textColor:'#ffffff',imageUrl:'https://static.wixstatic.com/media/c52841_d2c65baf42734dabbb94415ca74c5c38~mv2.png',welcome:'We nodigen je van harte uit voor de feestelijke première van {voorstelling}.'},name:'Première Antwerpen',date:'Zaterdag 16 januari 2027 · 20 uur',venue:'Arenberg, Antwerpen',address:'',deadline:null}});}
+ if(demo){$('demo').hidden=false;render({name:'Jan',max:2,count:2,status:'',companions:'',closed:false,event:{title:'Everybody’s Talking About Jamie',design:{background:'#10354c',accent:'#68c9c4',textColor:'#f4f7fb',imageUrl:'https://static.wixstatic.com/media/c52841_d2c65baf42734dabbb94415ca74c5c38~mv2.png',welcome:'We nodigen je van harte uit voor de feestelijke première van {voorstelling}.'},name:'Première Antwerpen',date:'Zaterdag 16 januari 2027 · 20 uur',venue:'Arenberg, Antwerpen',address:'',deadline:null}});}
  else if(token && typeof google!=='undefined'&&google.script?.run){render(await api('getInvitation',token));}
  else throw new Error('Open de persoonlijke link uit je uitnodigingsmail om je reservatie te bekijken.');
  }catch(err){$('loading').hidden=true;$('fatal').hidden=false;$('fatalText').textContent=err.message||'Je uitnodiging kan niet worden opgehaald.';}
