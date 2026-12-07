@@ -63,7 +63,7 @@ final class JamieRelay {
             if ($this->remaining($rows) < 1) throw new RelayError(429, 'Configured daily sending limit reached');
             $rows[$p['id']] = ['digest'=>$digest,'state'=>'pending','created'=>time()]; $persist($rows);
             $boundary = 'jamie-' . bin2hex(random_bytes(16));
-            $headers = ['From'=>'=?UTF-8?B?'.base64_encode($p['name']).'?= <'.self::SENDER.'>', 'Reply-To'=>self::SENDER, 'MIME-Version'=>'1.0', 'Content-Type'=>'multipart/alternative; boundary="'.$boundary.'"', 'Message-ID'=>'<'.$p['id'].'@inteam-producties.be>'];
+            $headers = ['From'=>'=?UTF-8?B?'.base64_encode($p['name']).'?= <'.self::SENDER.'>', 'Reply-To'=>self::SENDER, 'Date'=>gmdate('D, d M Y H:i:s').' +0000', 'MIME-Version'=>'1.0', 'Content-Type'=>'multipart/alternative; boundary="'.$boundary.'"', 'Message-ID'=>'<'.$p['id'].'@inteam-producties.be>'];
             $body = '';
             foreach (['text/plain'=>$p['body'], 'text/html'=>$p['htmlBody']] as $type=>$content) $body .= '--'.$boundary."\r\nContent-Type: $type; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n".chunk_split(base64_encode($content),76,"\r\n");
             $body .= '--'.$boundary."--\r\n";

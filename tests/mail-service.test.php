@@ -5,7 +5,7 @@ function check(bool $ok, string $message): void { if (!$ok) throw new RuntimeExc
 function rejects(callable $fn, int $status): void {try {$fn();} catch (RelayError $e) {check($e->status===$status,'Wrong HTTP status');return;}throw new RuntimeException('Request was accepted unexpectedly');}
 $secret = str_repeat('test-secret-',4);
 $count = 0;
-$deliver = function($to,$subject,$body,$headers) use (&$count) {$count++;check($to==='gast@example.com','Recipient changed');check(str_contains($headers['From'],JamieRelay::SENDER),'Wrong From');check($headers['Reply-To']===JamieRelay::SENDER,'Wrong Reply-To');check(str_contains($body,'Content-Type: text/html'),'Missing HTML alternative');return true;};
+$deliver = function($to,$subject,$body,$headers) use (&$count) {$count++;check($to==='gast@example.com','Recipient changed');check(str_contains($headers['From'],JamieRelay::SENDER),'Wrong From');check($headers['Reply-To']===JamieRelay::SENDER,'Wrong Reply-To');check(isset($headers['Date']) && abs(strtotime($headers['Date'])-time())<5,'Missing or invalid Date header');check(str_contains($body,'Content-Type: text/html'),'Missing HTML alternative');return true;};
 $r = new JamieRelay($secret,'/tmp/jamie-tests/ledger.php',2,$deliver);
 $p=['id'=>'message_1234567890','to'=>'gast@example.com','name'=>'InTeam Producties','subject'=>'Jij bent uitgenodigd · première','body'=>'Hallo Jan','htmlBody'=>'<p>Hallo Jan</p>'];
 $stamp=(string)time();$body=json_encode($p);$sig=hash_hmac('sha256',"POST\n/send\n$stamp\n$body",$secret);
