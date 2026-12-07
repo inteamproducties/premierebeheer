@@ -16,7 +16,7 @@ function createMailEngine_() {
     out.welcome=text(input.welcome,'We nodigen je van harte uit voor de feestelijke première van {voorstelling}. We beleven deze bijzondere avond graag samen met jou.',4000,'Welkomsttekst');
     out.templates={};for(const type of types){const source=input.templates?.[type]||{},base=defaults(type),t={};for(const [key,max] of Object.entries({subject:200,heading:180,body:12000,button:100,footer:2000})){t[key]=text(source[key],base[key],max,key);if(['subject','heading','button'].includes(key)&&/[\r\n]/.test(t[key]))throw Error('Onderwerp, titel en knoptekst moeten op één regel staan.');if(['subject','heading','body','button'].includes(key)&&!t[key].trim())throw Error('Vul onderwerp, titel, tekst en knoptekst in.');}out.templates[type]=t;}return out;
   }
-  const expand=(s,vars)=>String(s).replace(/\{(naam|voorstelling|premiere|datum|locatie|adres|aantal|maxplaatsen|link)\}/g,(all,key)=>String(vars[key]??''));
+  const expand=(s,vars)=>String(s).replace(/\{(naam|voornaam|achternaam|volledigenaam|voorstelling|premiere|datum|locatie|adres|aantal|maxplaatsen|link)\}/g,(all,key)=>String(vars[key]??''));
   function rich(s){return escape(s).replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>').replace(/\*([^*\n]+)\*/g,'<em>$1</em>').split('\n\n').map(p=>'<p style="margin:0 0 18px">'+p.replace(/^[-•] /gm,'• ').replace(/\n/g,'<br>')+'</p>').join('');}
   function render(input,type,vars){
     if(!types.includes(type))throw Error('Onbekend mailtype.');const d=normalize(input),t=d.templates[type];

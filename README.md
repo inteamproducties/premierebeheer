@@ -7,7 +7,7 @@ Een algemeen premièrebeheer voor InTeam Producties. Voeg voorstellingen en prem
 - **Voorstellingen**: voeg een voorstelling met een unieke code, titel, première, datum/uur, locatie, antwoorddeadline en capaciteit toe. Nieuwe voorstellingen staan standaard gesloten. Voor meerdere premières van dezelfde productie voeg je afzonderlijke codes toe met dezelfde voorstellingstitel.
 - **Mailopmaak**: kies de voorstelling en het mailtype: uitnodiging, herinnering, reservatiebevestiging of afmelding. Bewerk onderwerp, titel, tekst, knop en voetregel. Gebruik Vet/Cursief en persoonlijke velden. Afbeelding, kleuren en welkomsttekst gelden voor de hele voorstelling.
 - **Voorbeeld**: de editor gebruikt fictieve gegevens van Jan Voorbeeld en dezelfde renderer als de server. Opslaan verstuurt niets. Wachtende mails gebruiken het ontwerp dat geldt op het verzendmoment.
-- **Gastenlijst**: voeg gasten toe of importeer vier kolommen: Naam, E-mail, Evenementcode en Max plaatsen. De code staat op de voorstellingskaart. Persoonlijke links en bestaande antwoorden blijven behouden bij wijzigen van voorstellingsteksten.
+- **Gastenlijst**: voeg gasten toe of importeer vijf kolommen: Voornaam, Achternaam, E-mail, Evenementcode en Max plaatsen. De code staat op de voorstellingskaart. Persoonlijke links en bestaande antwoorden blijven behouden bij wijzigen van voorstellingsteksten.
 - **Mailwachtrij**: zet mails klaar en verwerk ze wanneer verzending actief staat. Onzekere verzendingen worden nooit automatisch opnieuw geprobeerd.
 
 Persoonlijke velden: `{naam}`, `{voorstelling}`, `{premiere}`, `{datum}`, `{locatie}`, `{adres}`, `{aantal}`, `{maxplaatsen}`, `{link}`. De persoonlijke uitnodigingsknop blijft altijd aanwezig. Vrije HTML is niet nodig en wordt als tekst weergegeven.
@@ -46,3 +46,5 @@ Het beheer blijft rechtstreeks op GitHub Pages staan. config.js bevat alleen de 
 Publiceer eerst de bijgewerkte Apps Script-webapp onder dezelfde implementatie-URL en daarna de gegenereerde GitHub-pagina’s. De PHP-service en bestaande persoonlijke links blijven dezelfde. Markeer de uitgebreide Evenementen-kolommen I en J als Voorstelling en Mailopmaak. Bestaande rijen hoeven niet opnieuw aangemaakt te worden.
 
 Bij een nieuwe omgeving: controleer Apache-afscherming, HTTPS, ondertekende status, inloggen, lezen, een beheerwijziging en één geautoriseerde testmail. Schakel algemene verzending pas in wanneer de inhoud en de verzendservice zijn gecontroleerd. De huidige productieomgeving heeft een geslaagde testuitnodiging afgeleverd op 7 december 2026.
+
+Voornaam en achternaam worden apart opgeslagen in Gasten (kolommen O/P); kolom A blijft de volledige naam. Bestaande namen worden eenmaal op de eerste spatie gesplitst en kunnen in het beheer worden gecorrigeerd. Persoonlijke aanspreking en `{naam}` gebruiken de voornaam; `{voornaam}`, `{achternaam}` en `{volledigenaam}` zijn beschikbaar in de mailopmaak. De oude vierkolomsimport blijft bruikbaar.

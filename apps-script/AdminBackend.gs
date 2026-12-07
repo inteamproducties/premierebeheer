@@ -18,7 +18,7 @@ function requireAdmin_(session) {
 }
 function adminApi(session,action,payload) {
   const email=requireAdmin_(session);payload=payload||{};
-  if(action==='snapshot') return snapshot_();
+  if(action==='snapshot') return locked_(()=>{ensureGuestNames_();return snapshot_();});
   if(action==='preview') {const g=findGuest_(payload.key);return mailOptions_(g.r,false,config_(),payload.type==='herinnering');}
   if(action==='process') {processMailQueue_();return snapshot_();}
   return locked_(()=>{
@@ -41,25 +41,31 @@ function adminApi(session,action,payload) {
 }
 function snapshot_() {
   const cfg=config_(),mailer=mailStatus_(),rs=rows_('Gasten').slice(1).filter(r=>r[0]||r[1]);
-  const guests=rs.map(r=>({name:String(r[0]),email:String(r[1]),event:String(r[2]),max:Number(r[3]),key:String(r[4]),link:String(r[5]),status:String(r[6]),count:Number(r[7])||0,companions:String(r[8]),updated:r[9]?String(r[9]):'',invited:r[10]?String(r[10]):'',confirmation:String(r[11]),active:truth_(r[12]),delivery:String(r[13])}));
+  const guests=rs.map(r=>({...guestNames_(r),email:String(r[1]),event:String(r[2]),max:Number(r[3]),key:String(r[4]),link:String(r[5]),status:String(r[6]),count:Number(r[7])||0,companions:String(r[8]),updated:r[9]?String(r[9]):'',invited:r[10]?String(r[10]):'',confirmation:String(r[11]),active:truth_(r[12]),delivery:String(r[13])}));
   const events=rows_('Evenementen').slice(1).filter(r=>r[0]).map(r=>event_(r[0]));
   const queue=rows_('Mailwachtrij').slice(1).filter(r=>r[0]).map(r=>({id:r[0],type:r[1],key:r[2],status:r[3],created:String(r[4]),sent:r[5]?String(r[5]):'',error:String(r[6]||'')}));
   return {guests,events,queue,settings:{url:String(cfg['Publieke URL']||''),name:String(cfg.Afzendernaam||''),replyTo:String(cfg.Antwoordadres||''),sending:truth_(cfg['Verzenden actief'])},quota:mailer.remaining,mailer};
 }
 function textCell_(v) {const s=String(v??'').trim();return /^[=+@\-]/.test(s)?"'"+s:s;}
+function inputGuestNames_(input) {
+  // Accept the old single-name API while an already-open browser updates.
+  const legacy=input.firstName===undefined&&input.lastName===undefined;
+  const names=legacy?guestNames_([input.name]):{firstName:String(input.firstName||'').trim(),lastName:String(input.lastName||'').trim()};
+  if(!names.firstName||(!legacy&&!names.lastName))throw new Error('Vul voornaam en achternaam in.');
+  if(names.firstName.length>100||names.lastName.length>150||/[\r\n\x00]/.test(names.firstName+names.lastName)||[names.firstName,names.lastName].some(n=>/^[=+@\-]/.test(n)))throw new Error('Controleer de voornaam en achternaam (maximaal 100 en 150 tekens).');
+  return {...names,name:[names.firstName,names.lastName].filter(Boolean).join(' ')};
+}
 function newGuest_(input,base) {
-  const name=String(input.name||'').trim(),email=String(input.email||'').trim().toLowerCase(),event=String(input.event||'').trim(),max=Number(input.max);
-  if(name.length>150||email.length>254) throw new Error('Naam of e-mailadres is te lang.');
-  // Refuse spreadsheet formulas in admin-entered identity fields.
-  if(/^[=+@\-]/.test(name)) throw new Error('Een naam mag niet met een formuleteken beginnen.');
-  const r=[name,email,event,max,'','','',0,'','','','',true,'Link gereed'];validateGuest_(r);
+  const names=inputGuestNames_(input),email=String(input.email||'').trim().toLowerCase(),event=String(input.event||'').trim(),max=Number(input.max);
+  if(email.length>254) throw new Error('E-mailadres is te lang.');
+  const r=[names.name,email,event,max,'','','',0,'','','','',true,'Link gereed',names.firstName,names.lastName];validateGuest_(r);
   r[4]=Utilities.getUuid()+Utilities.getUuid();r[5]=base+'?uitnodiging='+r[4];return r;
 }
 function addGuests_(inputs) {
   if(!Array.isArray(inputs)||inputs.length<1||inputs.length>500) throw new Error('Voeg 1 tot 500 gasten tegelijk toe.');
   const base=baseUrl_(config_()),existing=new Set(rows_('Gasten').slice(1).map(r=>String(r[1]).trim().toLowerCase()+'|'+r[2]));
   const prepared=inputs.map((input,i)=>{try {const r=newGuest_(input,base),id=r[1]+'|'+r[2];if(existing.has(id)) throw new Error('E-mailadres bestaat al voor dit evenement.');existing.add(id);return r;}catch(e){throw new Error('Rij '+(i+1)+': '+e.message);}});
-  const sheet=book_().getSheetByName('Gasten');appendRows_(sheet,prepared,14);
+  const sheet=book_().getSheetByName('Gasten');ensureGuestNames_();appendRows_(sheet,prepared,16);
   return {added:prepared.length};
 }
 function importGuests_(text) {
@@ -67,8 +73,8 @@ function importGuests_(text) {
   const clean=text.replace(/^\uFEFF/,'').trim();if(!clean) throw new Error('Plak eerst de gastenlijst.');
   const first=clean.split(/\r?\n/)[0],sep=first.includes('\t')?'\t':first.includes(';')?';':',';
   const parsed=Utilities.parseCsv(clean,sep).filter(r=>r.some(c=>String(c).trim()));
-  if(parsed[0]&&String(parsed[0][0]).trim().toLowerCase()==='naam') parsed.shift();
-  return addGuests_(parsed.map(r=>{if(r.length!==4) throw new Error('Gebruik vier kolommen: Naam, E-mail, Evenement, Max plaatsen.');return {name:r[0],email:r[1],event:r[2],max:r[3]};}));
+  if(parsed[0]&&['naam','voornaam'].includes(String(parsed[0][0]).trim().toLowerCase())) parsed.shift();
+  return addGuests_(parsed.map(r=>{if(r.length===4)return {name:r[0],email:r[1],event:r[2],max:r[3]};if(r.length!==5) throw new Error('Gebruik vijf kolommen: Voornaam, Achternaam, E-mail, Evenement, Max plaatsen.');return {firstName:r[0],lastName:r[1],email:r[2],event:r[3],max:r[4]};}));
 }
 function queueGuests_(keys,type) {
   if(!['uitnodiging','herinnering'].includes(type)) throw new Error('Onbekend mailtype.');
@@ -160,13 +166,16 @@ function assertSender_() { const expected=PropertiesService.getScriptProperties(
 
 function updateGuest_(p) {
   const g=findGuestAny_(p.key),r=g.r;
-  const name=String(p.name||'').trim(),email=String(p.email||'').trim().toLowerCase(),max=Number(p.max);
-  if(name.length>150||email.length>254||/^[=+@\-]/.test(name)) throw new Error('Controleer de naam en het e-mailadres.');
+  const names=inputGuestNames_(p),name=names.name,email=String(p.email||'').trim().toLowerCase(),max=Number(p.max);
+  if(email.length>254) throw new Error('Controleer het e-mailadres.');
   const proposed=r.slice();proposed[0]=name;proposed[1]=email;proposed[3]=max;validateGuest_(proposed);
   if(r[6]==='Ja'&&max<Number(r[7])) throw new Error('Het maximum mag niet lager zijn dan de bevestigde reservatie.');
   if(rows_('Gasten').slice(1).some((x,i)=>i+2!==g.row&&String(x[1]).trim().toLowerCase()===email&&x[2]===r[2])) throw new Error('E-mailadres bestaat al voor dit evenement.');
   if(r[1]!==email&&rows_('Mailwachtrij').slice(1).some(j=>j[2]===p.key&&j[3]==='Wachtend')) throw new Error('Annuleer eerst de wachtende mail voor deze gast voordat je het e-mailadres wijzigt.');
-  book_().getSheetByName('Gasten').getRange(g.row,1,1,4).setValues([[name,email,r[2],max]]);
+  ensureGuestNames_();
+  const sheet=book_().getSheetByName('Gasten');
+  sheet.getRange(g.row,1,1,4).setValues([[name,email,r[2],max]]);
+  sheet.getRange(g.row,15,1,2).setValues([[names.firstName,names.lastName]]);
   return {saved:true};
 }
 
