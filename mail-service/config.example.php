@@ -7,5 +7,6 @@ return [
     'admin_origins' => ['https://inteamproducties.github.io'],
     'apps_script_url' => '', // Published /exec URL; no account-specific /u/ path.
     'admin_bridge_secret' => '', // Separate random secret; ADMIN_BRIDGE_SECRET in Apps Script.
-    'daily_limit' => 100, // Conservative local ceiling, not a guarantee of one.com's allowance.
+    // PHP mail: hard rolling limit of 60/minute; 3600/hour is derived from that rate.
+    // Limits are enforced by relay.php, not by a configurable daily budget.
 ];

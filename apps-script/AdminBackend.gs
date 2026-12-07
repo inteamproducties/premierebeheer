@@ -157,7 +157,7 @@ function processMailQueue_() {
         const stamp=new Date();s.getRange(i+1,4,1,4).setValues([['Verstuurd',job[4],stamp,'']]);
         const guests=book_().getSheetByName('Gasten');if(job[1]==='uitnodiging')guests.getRange(g.row,11).setValue(stamp);
         guests.getRange(g.row,14).setValue(job[1]==='herinnering'?'Herinnering verstuurd aan maildienst':'Uitnodiging verstuurd aan maildienst');
-      } catch(e) {s.getRange(i+1,4).setValue('Fout — controleer');s.getRange(i+1,7).setValue(e.message);processed++;}
+      } catch(e) {if(e.rateLimited){s.getRange(i+1,4).setValue('Wachtend');if(job[1]==='uitnodiging'&&g)book_().getSheetByName('Gasten').getRange(g.row,11).setValue(g.r[10]||'');s.getRange(i+1,7).setValue('Minuutlimiet bereikt; wacht op volgende verwerking.');break;}s.getRange(i+1,4).setValue('Fout — controleer');s.getRange(i+1,7).setValue(e.message);processed++;}
     }
   });
 }

@@ -31,7 +31,7 @@ python3 scripts/build-standalone-admin.py
 node --test tests/*.test.cjs
 ```
 
-De mailservice accepteert maximaal de ingestelde rolling-24-uurslimiet (standaard 100). De PHP-mailfunctie van one.com vereist scalar coercion in relay.php wegens een interne null-parameter in hun PHP 8.5-mailwrapper. Alle verzoekvelden worden afzonderlijk gevalideerd. HTTPS en ondertekende verzoeken blijven verplicht.
+De mailservice bewaakt 60 verzendingen per voortschrijdende minuut, conform one.com PHP mail. De afgeleide bovengrens is 3600 per voortschrijdend uur; dit is geen afzonderlijke gepubliceerde one.com-uurgrens. De PHP-mailfunctie van one.com vereist scalar coercion in relay.php wegens een interne null-parameter in hun PHP 8.5-mailwrapper. Alle verzoekvelden worden afzonderlijk gevalideerd. HTTPS en ondertekende verzoeken blijven verplicht.
 
 ## Installatie en onderhoud
 
@@ -48,3 +48,5 @@ Publiceer eerst de bijgewerkte Apps Script-webapp onder dezelfde implementatie-U
 Bij een nieuwe omgeving: controleer Apache-afscherming, HTTPS, ondertekende status, inloggen, lezen, een beheerwijziging en één geautoriseerde testmail. Schakel algemene verzending pas in wanneer de inhoud en de verzendservice zijn gecontroleerd. De huidige productieomgeving heeft een geslaagde testuitnodiging afgeleverd op 7 december 2026.
 
 Voornaam en achternaam worden apart opgeslagen in Gasten (kolommen O/P); kolom A blijft de volledige naam. Bestaande namen worden eenmaal op de eerste spatie gesplitst en kunnen in het beheer worden gecorrigeerd. Persoonlijke aanspreking en `{naam}` gebruiken de voornaam; `{voornaam}`, `{achternaam}` en `{volledigenaam}` zijn beschikbaar in de mailopmaak. De oude vierkolomsimport blijft bruikbaar.
+
+Geverifieerd 7 december 2026: https://help.one.com/hc/en-us/articles/115005594205-What-limitations-apply-to-email-size-and-sending — PHP 60/minuut; de 250/uur geldt voor mailclients/Webmail. Het register telt alleen deze tool, geen andere scripts op dezelfde hosting. HTTP 429 vóór acceptatie laat de job wachten; onzekere verzendingen worden niet herhaald.

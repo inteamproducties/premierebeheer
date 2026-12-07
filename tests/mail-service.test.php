@@ -27,3 +27,15 @@ $failCount=0;$failing=new JamieRelay($secret,'/tmp/jamie-tests/failure.php',10,f
 rejects(fn()=>$failing->send($p),502);rejects(fn()=>$failing->send($p),409);check($failCount===1,'Uncertain message retried');
 $ledger=file_get_contents('/tmp/jamie-tests/ledger.php');check(str_starts_with($ledger,'<?php exit; ?>'),'Ledger lacks PHP protection');check(!str_contains($ledger,'gast@example.com')&&!str_contains($ledger,'Hallo Jan')&&!str_contains($ledger,$secret),'Private message data in ledger');
 echo "15 mailservicecontroles geslaagd; geen echte mails verstuurd.\n";
+// Rate limits share the locked ledger and count pending/uncertain attempts as well.
+$rateFile='/tmp/jamie-tests/rate.php';$now=time();$rows=[];
+for($i=0;$i<60;$i++)$rows['seed_'.$i]=['digest'=>'fixture','state'=>$i%2?'accepted':'uncertain','created'=>$now];
+file_put_contents($rateFile,"<?php exit; ?>\n".json_encode($rows));$rateCount=0;
+$rate=new JamieRelay($secret,$rateFile,3600,function()use(&$rateCount){$rateCount++;return true;});
+check($rate->status()['remaining']===0,'60/minute not enforced');rejects(fn()=>$rate->send($p),429);check($rateCount===0,'Throttled mail delivered');
+$rows['seed_0']['created']=$now-61;file_put_contents($rateFile,"<?php exit; ?>\n".json_encode($rows));
+check($rate->status()['remaining']===1,'Minute slot did not recover');check($rate->status()['limits']['hour']['used']===60,'Hour history lost');$rate->send($p);check($rateCount===1,'Recovered slot not sent');
+$rows=[];for($i=0;$i<3600;$i++)$rows['hour_'.$i]=['digest'=>'fixture','state'=>'accepted','created'=>$now-120];
+file_put_contents($rateFile,"<?php exit; ?>\n".json_encode($rows));check($rate->status()['remaining']===0,'Rolling hour ceiling not enforced');rejects(fn()=>$rate->send($p),429);
+$rows['hour_0']['created']=$now-3601;file_put_contents($rateFile,"<?php exit; ?>\n".json_encode($rows));check($rate->status()['remaining']===1,'Hour slot did not recover');
+echo "Minuut- en uurvensters gecontroleerd; geen echte mails verstuurd.\n";

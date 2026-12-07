@@ -122,13 +122,13 @@ function relayRequest_(method,path,payload) {
   const options={method:method.toLowerCase(),headers:{'X-Jamie-Timestamp':stamp,'X-Jamie-Signature':signature},muteHttpExceptions:true,followRedirects:false};
   if(body){options.contentType='application/json; charset=utf-8';options.payload=Utilities.newBlob(body,'application/json').getBytes();}
   const response=UrlFetchApp.fetch(base+path+'.php',options);
-  if(response.getResponseCode()!==200) throw new Error('Verzendservice gaf fout '+response.getResponseCode()+'. Controleer de mailstatus voor je opnieuw verstuurt.');
+  if(response.getResponseCode()!==200){const error=new Error('Verzendservice gaf fout '+response.getResponseCode()+'. Controleer de mailstatus voor je opnieuw verstuurt.');error.rateLimited=response.getResponseCode()===429;throw error;}
   const result=JSON.parse(response.getContentText());
   if(result.sender!=='premiere@inteam-producties.be') throw new Error('Onverwacht afzenderadres van de verzendservice.');
   return result;
 }
 function mailStatus_() {
-  try {const r=relayRequest_('GET','/status');if(!Number.isInteger(r.remaining)||r.remaining<0||r.configured!==true)throw new Error('Ongeldige servicestatus.');return {ready:true,remaining:r.remaining,sender:r.sender};}
+  try {const r=relayRequest_('GET','/status');if(!Number.isInteger(r.remaining)||r.remaining<0||r.configured!==true)throw new Error('Ongeldige servicestatus.');return {ready:true,remaining:r.remaining,sender:r.sender,limits:r.limits||null};}
   catch(e){return {ready:false,remaining:0,sender:'premiere@inteam-producties.be',message:'Verzendservice niet bereikbaar of nog niet gekoppeld.'};}
 }
 function mailQuota_() {const s=mailStatus_();if(!s.ready)throw new Error(s.message);return s.remaining;}
@@ -156,7 +156,7 @@ function sendConfirmations_() {
       const r=rs[i];if(r[11]!=='Te versturen'||!truth_(r[12])) continue;processed++;
       s.getRange(i+1,12).setValue('In behandeling — controleer bij onderbreking');SpreadsheetApp.flush();
       try {mail_(r,true,cfg);s.getRange(i+1,12).setValue('Verstuurd '+new Date().toISOString());quota--;}
-      catch(e) {s.getRange(i+1,12).setValue('Fout — controleer voor opnieuw verzenden');s.getRange(i+1,14).setValue(e.message);}
+      catch(e) {if(e.rateLimited){s.getRange(i+1,12).setValue('Te versturen');break;}s.getRange(i+1,12).setValue('Fout — controleer voor opnieuw verzenden');s.getRange(i+1,14).setValue(e.message);}
     }
   });
 }
