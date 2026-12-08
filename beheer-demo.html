@@ -10,7 +10,7 @@ input,select,textarea{background:#002e49;color:var(--text)}input::placeholder,te
 /* InTeam glass interface: readable dark fallback, enhanced with backdrop blur. */
 :root{--paper:#071e30;--deep:#091f32;--surface:#103b54;--line:#c2e9ff26;--muted:#bad0df;--text:#f4f7fb;--glass:linear-gradient(135deg,#224e68b8,#102f47d9);--glass-shadow:0 16px 48px #020e1e35,inset 0 1px 0 #ffffff12}
 html{min-height:100%;background:#071e30}
-body{min-height:100vh;background:radial-gradient(ellipse at 4% 0%,#15587880,transparent 52%),radial-gradient(ellipse at 96% 12%,#8c265e30,transparent 45%),radial-gradient(ellipse at 60% 100%,#1d6e752b,transparent 55%),#071e30;background-attachment:fixed}
+body{display:flow-root;min-height:100vh;background:radial-gradient(ellipse at 4% 0%,#15587880,transparent 52%),radial-gradient(ellipse at 96% 12%,#8c265e30,transparent 45%),radial-gradient(ellipse at 60% 100%,#1d6e752b,transparent 55%),#071e30;background-attachment:fixed}
 header,.stat,.panel,.preview-panel,.login-panel,.scroll,nav{background:var(--glass);border:1px solid var(--line);box-shadow:var(--glass-shadow);-webkit-backdrop-filter:blur(20px) saturate(135%);backdrop-filter:blur(20px) saturate(135%)}
 header{max-width:1386px;margin:24px auto 0;border-radius:26px;padding:24px 28px;gap:20px}
 header p{color:var(--muted)}main{padding-top:20px;padding-bottom:48px}
