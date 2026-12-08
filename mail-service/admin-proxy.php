@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/sent-archive.php';
 
 final class AdminProxyError extends RuntimeException {
     public function __construct(public int $status, string $message) { parent::__construct($message); }
@@ -40,6 +41,16 @@ final class JamieAdminProxy {
         return ['status'=>$status, 'location'=>$location, 'body'=>$response];
     }
 }
+// Password stays on one.com; only the existing admin session is checked by Google.
+function jamie_admin_dispatch(JamieAdminProxy $proxy,string $raw,SentArchive $archive): array {
+    $p=json_decode($raw,true);
+    if(!is_array($p)||($p['method']??'')!=='configureSentArchive')return $proxy->forward($raw);
+    if(count($p)!==2||!is_array($p['args']??null)||!array_is_list($p['args'])||count($p['args'])!==2||!is_string($p['args'][0])||!is_string($p['args'][1]))throw new AdminProxyError(400,'Ongeldige mailboxkoppeling.');
+    $auth=$proxy->forward(json_encode(['method'=>'adminApi','args'=>[$p['args'][0],'snapshot',(object)[]]],JSON_THROW_ON_ERROR));
+    if(!$auth['ok'])return $auth;
+    try {return ['ok'=>true,'result'=>$archive->configure($p['args'][1])];}
+    catch(RuntimeException $e){throw new AdminProxyError(400,$e->getMessage());}
+}
 function jamie_admin_origin(array $cfg, string $origin): string {
     $allowed = $cfg['admin_origins'] ?? [];
     if (!is_array($allowed) || !in_array($origin, $allowed, true) || !preg_match('~^https://[a-z0-9.-]+$~D', $origin)) throw new AdminProxyError(403, 'Deze beheerpagina is niet toegestaan.');
@@ -62,7 +73,7 @@ function jamie_admin_endpoint(): void {
         $raw = file_get_contents('php://input', false, null, 0, 900001);
         if ($raw===false || strlen($raw)>900000) throw new AdminProxyError(413, 'Het verzoek is te groot.');
         $proxy = new JamieAdminProxy((string)($cfg['apps_script_url'] ?? ''), (string)($cfg['admin_bridge_secret'] ?? ''));
-        echo json_encode($proxy->forward($raw), JSON_THROW_ON_ERROR);
+        echo json_encode(jamie_admin_dispatch($proxy,$raw,new SentArchive(__DIR__.'/private',(string)($cfg['secret']??''))), JSON_THROW_ON_ERROR);
     } catch (AdminProxyError $e) {http_response_code($e->status);echo json_encode(['ok'=>false,'error'=>$e->getMessage()]);}
     catch (Throwable $e) {http_response_code(503);echo '{"ok":false,"error":"De beheerverbinding is tijdelijk niet beschikbaar."}';}
 }

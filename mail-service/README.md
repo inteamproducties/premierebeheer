@@ -42,3 +42,10 @@ Uitvoeren vanuit de repositorymap. De tests gebruiken een eigen tijdelijke map e
 De productie-installatie en verbindingstest moeten nog worden uitgevoerd. De proxy wordt niet voor gasten-API's gebruikt. De gastpagina blijft voorlopig de bestaande Apps Script-uitnodigingspagina gebruiken.
 
 Geverifieerd 7 december 2026: https://help.one.com/hc/en-us/articles/115005594205-What-limitations-apply-to-email-size-and-sending — PHP 60/minuut; de 250/uur geldt voor mailclients/Webmail. Het register telt alleen deze tool, geen andere scripts op dezelfde hosting. HTTP 429 vóór acceptatie laat de job wachten; onzekere verzendingen worden niet herhaald.
+
+## Kopieën in Verzonden items
+`sent-archive.php` koppelt via TLS (imap.one.com:993) met de bestaande mailbox. In Beheer → Instellingen vult de beheerder één keer het mailboxwachtwoord in en geeft expliciet toestemming voor versleutelde opslag op one.com. Het wachtwoord wordt nooit naar Apps Script doorgestuurd. `private/sent-mailbox.php` bevat uitsluitend AES-256-GCM ciphertext; de bestaande relay secret is nodig voor ontsleuteling. Maak geen publieke kopie van private bestanden.
+
+Alleen nieuwe door PHP mail geaccepteerde mails worden gekopieerd. Het systeem kan geen daadwerkelijke inboxaflevering vaststellen. Het verstuurregister wordt eerst veilig bijgewerkt; archiveringsfouten veroorzaken geen herverzending. Een beschermde tijdelijke MIME-kopie blijft staan tot IMAP-opslag is bevestigd. Bij statuscontrole en de volgende verzending worden wachtende kopieën opnieuw geprobeerd. Hetzelfde Message-ID wordt eerst opgezocht in Verzonden, om dubbele kopieën na een onderbroken APPEND te vermijden. Onzekere mailverzendingen worden niet gearchiveerd of automatisch herhaald. Oude mails zonder bewaarde MIME-inhoud worden niet achteraf gereconstrueerd.
+
+Upload eerst sent-archive.php en vervolgens relay.php en admin-proxy.php. Behoud de volledige bestaande private/config.php. De IMAP-koppeling vereist geen PHP IMAP-extensie; er wordt uitsluitend met de vaste one.com-server en certificaatcontrole gewerkt.

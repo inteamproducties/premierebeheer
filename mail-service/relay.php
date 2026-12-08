@@ -2,6 +2,7 @@
 // one.com PHP 8.5 mail wrapper passes an internal null parameter.
 // Weak scalar coercion is required here; request fields are explicitly validated below.
 declare(strict_types=0);
+require_once __DIR__.'/sent-archive.php';
 
 final class RelayError extends RuntimeException {
     public function __construct(public int $status, string $message) { parent::__construct($message); }
@@ -9,7 +10,7 @@ final class RelayError extends RuntimeException {
 
 final class JamieRelay {
     public const SENDER = 'premiere@inteam-producties.be';
-    public function __construct(private string $secret, private string $ledger, private int $limit = 3600, private mixed $deliver = null) {
+    public function __construct(private string $secret, private string $ledger, private int $limit = 3600, private mixed $deliver = null, private ?SentArchive $archive = null) {
         if (strlen($secret) < 32 || $limit < 1 || $limit > 3600) throw new RelayError(503, 'Service not configured');
         $this->deliver ??= static fn($to, $subject, $body, $headers) => mail($to, $subject, $body, $headers, '-f' . self::SENDER);
     }
@@ -47,7 +48,18 @@ final class JamieRelay {
     private function remaining(array $rows): int {
         $limits=$this->limits($rows);return min($limits['minute']['remaining'],$limits['hour']['remaining']);
     }
-    public function status(): array { return $this->transact(fn($rows) => ['sender'=>self::SENDER, 'remaining'=>$this->remaining($rows), 'limits'=>$this->limits($rows), 'configured'=>true]); }
+    private function archivePending(array &$rows, callable $persist, int $maximum=2): void {
+        if(!$this->archive?->configured())return;
+        $processed=0;
+        foreach($rows as $id=>&$row){
+            if($row['state']!=='accepted'||($row['archive']??'')!=='pending')continue;
+            if($processed++ >= $maximum)break;
+            try {if($this->archive->save($id)){$row['archive']='saved';$persist($rows);$this->archive->discard($id);}}
+            catch(Throwable $e){break;}// Mail was already accepted: retry only its mailbox copy.
+        }
+        unset($row);
+    }
+    public function status(): array { return $this->transact(function($rows,$persist){$this->archivePending($rows,$persist);return ['sender'=>self::SENDER,'remaining'=>$this->remaining($rows),'limits'=>$this->limits($rows),'configured'=>true,'archive'=>['configured'=>$this->archive?->configured()??false,'pending'=>count(array_filter($rows,fn($r)=>$r['state']==='accepted'&&($r['archive']??'')==='pending')),'saved'=>count(array_filter($rows,fn($r)=>($r['archive']??'')==='saved'))]];}); }
     public function send(array $p): array {
         $fields = array_keys($p); sort($fields);
         $expected = ['id','to','name','subject','body','htmlBody']; sort($expected);
@@ -63,7 +75,7 @@ final class JamieRelay {
             if (isset($rows[$p['id']])) {
                 $old = $rows[$p['id']];
                 if ($old['digest'] !== $digest) throw new RelayError(409, 'Message ID already used for different content');
-                if ($old['state'] === 'accepted') return ['accepted'=>true, 'duplicate'=>true, 'sender'=>self::SENDER];
+                if ($old['state'] === 'accepted') {$this->archivePending($rows,$persist);return ['accepted'=>true, 'duplicate'=>true, 'sender'=>self::SENDER];}
                 throw new RelayError(409, 'Previous send uncertain; check before retrying');
             }
             if ($this->remaining($rows) < 1) throw new RelayError(429, 'Rolling minute or hour sending limit reached');
@@ -73,11 +85,17 @@ final class JamieRelay {
             $body = '';
             foreach (['text/plain'=>$p['body'], 'text/html'=>$p['htmlBody']] as $type=>$content) $body .= '--'.$boundary."\r\nContent-Type: $type; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n".chunk_split(base64_encode($content),76,"\r\n");
             $body .= '--'.$boundary."--\r\n";
+            if($this->archive?->configured()){
+                $mime='To: '.$p['to']."\r\nSubject: =?UTF-8?B?".base64_encode($p['subject'])."?=\r\n";
+                foreach($headers as $key=>$value)$mime.=$key.': '.$value."\r\n";
+                $mime.="\r\n".$body;$this->archive->stage($p['id'],$mime);$rows[$p['id']]['archive']='pending';$persist($rows);
+            }
             try {
                 $ok = ($this->deliver)($p['to'], '=?UTF-8?B?'.base64_encode($p['subject']).'?=', $body, $headers);
             } catch (Throwable $e) { $ok = false; }
             $rows[$p['id']]['state'] = $ok ? 'accepted' : 'uncertain'; $persist($rows);
             if (!$ok) throw new RelayError(502, 'Mail submission failed or uncertain; check before retrying');
+            $this->archivePending($rows,$persist);
             return ['accepted'=>true, 'duplicate'=>false, 'sender'=>self::SENDER];
         });
     }
@@ -94,7 +112,7 @@ function jamie_endpoint(string $method, string $path): void {
         if (!is_file($file)) throw new RelayError(503, 'Service not configured');
         $cfg = require $file;
         if (!is_array($cfg) || !($cfg['enabled'] ?? false)) throw new RelayError(503, 'Service disabled');
-        $relay = new JamieRelay((string)($cfg['secret'] ?? ''), __DIR__.'/private/ledger.php', 3600);
+        $relay = new JamieRelay((string)($cfg['secret'] ?? ''), __DIR__.'/private/ledger.php', 3600, null, new SentArchive(__DIR__.'/private',(string)($cfg['secret']??'')));
         $relay->authorize($method, $path, $_SERVER['HTTP_X_JAMIE_TIMESTAMP'] ?? '', $_SERVER['HTTP_X_JAMIE_SIGNATURE'] ?? '', $body);
         if ($method === 'POST' && !str_starts_with(strtolower($_SERVER['CONTENT_TYPE'] ?? ''), 'application/json')) throw new RelayError(415, 'JSON required');
         $result = $method === 'GET' ? $relay->status() : $relay->send(json_decode($body, true, 32, JSON_THROW_ON_ERROR));
