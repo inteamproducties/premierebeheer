@@ -195,7 +195,7 @@ function pressEntries_() {
 function pressSeats_(event,exceptId) {return pressEntries_().filter(p=>p.event===event&&p.id!==exceptId).reduce((n,p)=>n+p.count,0);}
 function savePress_(p) {
   const names=inputGuestNames_(p),event=String(p.event||''),count=Number(p.count),email=String(p.email||'').trim().toLowerCase(),outlet=String(p.outlet||'').trim(),notes=String(p.notes||'').trim();
-  if(!Number.isInteger(count)||count<1||count>20)throw new Error('Kies 1 tot 20 persplaatsen.');
+  if(!Number.isSafeInteger(count)||count<1)throw new Error('Kies een positief geheel aantal persplaatsen.');
   if(email&&(email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))throw new Error('Controleer het e-mailadres.');
   if(outlet.length>200||notes.length>500)throw new Error('Gebruik maximaal 200 tekens voor het medium en 500 voor de opmerking.');
   const entries=pressEntries_(),old=p.id?entries.find(x=>x.id===p.id):null;
