@@ -10,7 +10,7 @@ function fixture(){
  const hash=crypto.createHash('sha256').update('jamie-admin-login-v1\n'+salt+'\n'+proof).digest('hex');
  const config={version:1,username,salt,iterations:600000,hash},props=new Map([['ADMIN_LOGIN',JSON.stringify(config)]]),cache=new Map();
  const c=vm.createContext({Date:Clock,Utilities:{Charset:{UTF_8:'UTF-8'},DigestAlgorithm:{SHA_256:'sha256'},computeHmacSha256Signature:(s,key)=>[...crypto.createHmac('sha256',key).update(s).digest()],computeDigest:(alg,s)=>[...crypto.createHash('sha256').update(s).digest()],getUuid:()=>String(++seq).padStart(8,'0')+'-1234-1234-1234-123456789abc'},Session:{getActiveUser:()=>({getEmail:()=>''})},PropertiesService:{getScriptProperties:()=>({getProperty:k=>props.get(k)||null,setProperty:(k,v)=>props.set(k,v),deleteProperty:k=>props.delete(k)})},CacheService:{getScriptCache:()=>({get:k=>cache.get(k)||null,put:(k,v)=>cache.set(k,v),remove:k=>cache.delete(k)})},LockService:{getScriptLock:()=>({waitLock(){assert.equal(held,false);held=true;},releaseLock(){held=false;}})}});
- vm.runInContext(authSource+'\n'+backendSource+'\n'+bridgeSource,c);c.snapshot_=()=>({guests:['private fixture']});c.locked_=fn=>fn();c.ensureGuestNames_=()=>{};
+ vm.runInContext(authSource+'\n'+backendSource+'\n'+bridgeSource,c);c.snapshot_=()=>({guests:['private fixture']});c.locked_=fn=>fn();c.ensureGuestNames_=()=>{};c.ensureGuestCategoryColumn_=()=>{};
  return {c,proof,password,username,config,props,cache,advance:ms=>now+=ms};
 }
 test('publieke loginconfig geeft uitsluitend zout en werklast terug',()=>{const f=fixture(),cfg=f.c.getAdminLoginConfig();assert.deepEqual(Object.keys(cfg).sort(),['iterations','salt']);assert.equal(cfg.iterations,600000);assert.equal(cfg.salt,f.config.salt);});
