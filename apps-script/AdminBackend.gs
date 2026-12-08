@@ -24,6 +24,8 @@ function adminApi(session,action,payload) {
   return locked_(()=>{
     let result;
     switch(action) {
+      case 'pressSave': result=savePress_(payload);break;
+      case 'pressDelete': result=deletePress_(payload.id);break;
       case 'add': result=addGuests_([payload]);break;
       case 'update': result=updateGuest_(payload);break;
       case 'import': result=importGuests_(payload.text);break;
@@ -44,7 +46,7 @@ function snapshot_() {
   const guests=rs.map(r=>({...guestNames_(r),email:String(r[1]),event:String(r[2]),max:Number(r[3]),key:String(r[4]),link:String(r[5]),status:String(r[6]),count:Number(r[7])||0,companions:String(r[8]),updated:r[9]?String(r[9]):'',invited:r[10]?String(r[10]):'',confirmation:String(r[11]),active:truth_(r[12]),delivery:String(r[13])}));
   const events=rows_('Evenementen').slice(1).filter(r=>r[0]).map(r=>event_(r[0]));
   const queue=rows_('Mailwachtrij').slice(1).filter(r=>r[0]).map(r=>({id:r[0],type:r[1],key:r[2],status:r[3],created:String(r[4]),sent:r[5]?String(r[5]):'',error:String(r[6]||'')}));
-  return {guests,events,queue,settings:{url:String(cfg['Publieke URL']||''),name:String(cfg.Afzendernaam||''),replyTo:String(cfg.Antwoordadres||''),sending:truth_(cfg['Verzenden actief'])},quota:mailer.remaining,mailer};
+  return {guests,press:pressEntries_(),events,queue,settings:{url:String(cfg['Publieke URL']||''),name:String(cfg.Afzendernaam||''),replyTo:String(cfg.Antwoordadres||''),sending:truth_(cfg['Verzenden actief'])},quota:mailer.remaining,mailer};
 }
 function textCell_(v) {const s=String(v??'').trim();return /^[=+@\-]/.test(s)?"'"+s:s;}
 function inputGuestNames_(input) {
@@ -121,7 +123,7 @@ function saveEvent_(p) {
   const capacity=Number(p.capacity),deadline=p.deadline?new Date(p.deadline):'';
   if(!Number.isInteger(capacity)||capacity<0)throw new Error('Capaciteit moet een positief geheel getal of 0 zijn.');
   if(deadline&&!Number.isFinite(deadline.getTime()))throw new Error('Ongeldige antwoorddeadline.');
-  const used=rows_('Gasten').slice(1).reduce((n,r)=>n+(r[2]===code&&r[6]==='Ja'?Number(r[7])||0:0),0);
+  const used=rows_('Gasten').slice(1).reduce((n,r)=>n+(r[2]===code&&r[6]==='Ja'?Number(r[7])||0:0),0)+pressSeats_(code);
   if(capacity>0&&capacity<used)throw new Error('Capaciteit kan niet onder het reeds bevestigde aantal liggen.');
   const row=[code,textCell_(p.name),textCell_(p.date),textCell_(p.venue),textCell_(p.address||''),deadline,capacity,p.open===true,textCell_(p.title)];
   const sheet=book_().getSheetByName('Evenementen');
@@ -183,4 +185,31 @@ function appendRows_(sheet,records,width) {
   const start=sheet.getLastRow()+1,end=start+records.length-1;
   if(end>sheet.getMaxRows())sheet.insertRowsAfter(sheet.getMaxRows(),end-sheet.getMaxRows());
   sheet.getRange(start,1,records.length,width).setValues(records);
+}
+
+// Pers staat apart van Gasten en heeft geen uitnodigingssleutel of mailstatus.
+function pressEntries_() {
+  const sheet=book_().getSheetByName('Pers');if(!sheet)return [];
+  return sheet.getDataRange().getValues().slice(1).filter(r=>r[0]).map(r=>({id:String(r[0]),firstName:String(r[1]),lastName:String(r[2]),outlet:String(r[3]),email:String(r[4]),event:String(r[5]),count:Number(r[6])||0,notes:String(r[7]||'')}));
+}
+function pressSeats_(event,exceptId) {return pressEntries_().filter(p=>p.event===event&&p.id!==exceptId).reduce((n,p)=>n+p.count,0);}
+function savePress_(p) {
+  const names=inputGuestNames_(p),event=String(p.event||''),count=Number(p.count),email=String(p.email||'').trim().toLowerCase(),outlet=String(p.outlet||'').trim(),notes=String(p.notes||'').trim();
+  if(!Number.isInteger(count)||count<1||count>20)throw new Error('Kies 1 tot 20 persplaatsen.');
+  if(email&&(email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))throw new Error('Controleer het e-mailadres.');
+  if(outlet.length>200||notes.length>500)throw new Error('Gebruik maximaal 200 tekens voor het medium en 500 voor de opmerking.');
+  const entries=pressEntries_(),old=p.id?entries.find(x=>x.id===p.id):null;
+  if(p.id&&!old)throw new Error('Perscontact niet gevonden.');
+  const ev=event_(event),used=rows_('Gasten').slice(1).filter(r=>r[2]===event&&r[6]==='Ja').reduce((n,r)=>n+(Number(r[7])||0),0)+pressSeats_(event,p.id);
+  if(ev.capacity>0&&used+count>ev.capacity)throw new Error('Er zijn onvoldoende plaatsen beschikbaar voor deze persreservatie.');
+  const id=old?old.id:Utilities.getUuid();
+  createSheet_(book_(),'Pers',[['ID','Voornaam','Achternaam','Medium','E-mail','Evenement','Plaatsen','Opmerking']]);
+  const sheet=book_().getSheetByName('Pers'),rows=sheet.getDataRange().getValues(),index=rows.findIndex((r,i)=>i>0&&r[0]===id);
+  const values=[id,names.firstName,names.lastName,outlet,email,event,count,notes].map(v=>typeof v==='string'?textCell_(v):v);
+  sheet.getRange(index>0?index+1:sheet.getLastRow()+1,1,1,8).setValues([values]);return {saved:true,id};
+}
+function deletePress_(id) {
+  const sheet=book_().getSheetByName('Pers');if(!sheet)throw new Error('Perscontact niet gevonden.');
+  const index=sheet.getDataRange().getValues().findIndex((r,i)=>i>0&&r[0]===id);if(index<1)throw new Error('Perscontact niet gevonden.');
+  sheet.deleteRow(index+1);return {deleted:true};
 }

@@ -18,6 +18,7 @@ function setup_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   PropertiesService.getScriptProperties().setProperty('SHEET_ID', ss.getId());
   createSheet_(ss,'Gasten', [HEADERS_]);
+  createSheet_(ss,'Pers',[['ID','Voornaam','Achternaam','Medium','E-mail','Evenement','Plaatsen','Opmerking']]);
   ensureGuestNames_();
   createSheet_(ss,'Evenementen', [['Code','Naam','Datum en uur','Locatie','Adres','Antwoorddeadline','Capaciteit','Open','Voorstelling','Mailopmaak']]);
   createSheet_(ss,'Instellingen', [['Instelling','Waarde'],['Publieke URL',''],['Afzendernaam','InTeam Producties'],['Antwoordadres','premiere@inteam-producties.be'],['Verzenden actief',false]]);
@@ -96,7 +97,7 @@ function saveReservation(token,payload) {
     if(companions.length>500) throw new Error('Gebruik maximaal 500 tekens voor je gezelschap.');
     if(!Number.isFinite(ev.capacity)||ev.capacity<0) throw new Error('De zaalcapaciteit is niet correct ingesteld.');
     const used=g.all.slice(1).reduce((n,x,i)=>n+(i+2!==g.row&&x[2]===r[2]&&x[6]==='Ja'?Number(x[7])||0:0),0);
-    if(ev.capacity>0 && used+count>ev.capacity) throw new Error('Er zijn onvoldoende plaatsen beschikbaar. Neem contact op met InTeam Producties.');
+    if(ev.capacity>0 && used+pressSeats_(r[2])+count>ev.capacity) throw new Error('Er zijn onvoldoende plaatsen beschikbaar. Neem contact op met InTeam Producties.');
     const changed=r[6]!==payload.status || Number(r[7])!==count || String(r[8]||'')!==companions;
     if(changed) {
       r[6]=payload.status;r[7]=count;r[8]=companions;r[9]=new Date();r[11]='Te versturen';
