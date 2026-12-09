@@ -41,6 +41,7 @@ select,textarea{border-radius:12px;background-color:var(--guest-outer);color:var
 const $=id=>document.getElementById(id);
 let invitation, token='', demo=false;
 const api=(method,...args)=>new Promise((resolve,reject)=>google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[method](...args));
+function welcomeMarkup(text){return String(text).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])).replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>').replace(/\*([^*\n]+)\*/g,'<em>$1</em>');}
 function showError(message){$('error').textContent=message;$('error').hidden=false;}
 function toggleFields(){const yes=document.querySelector('[name=attendance]:checked')?.value==='Ja';$('details').hidden=!yes;$('count').disabled=!yes;$('count').required=yes;$('companionField').hidden=Number($('count').value)<2;}
 function render(data){
@@ -50,7 +51,7 @@ function render(data){
  document.documentElement.style.setProperty('--guest-outer','#'+[1,3,5].map(i=>Math.round(parseInt(showBackground.slice(i,i+2),16)*.4).toString(16).padStart(2,'0')).join(''));
  for(const [css,value]of Object.entries({'--purple':d.background||'#142e36','--pink':d.accent||'#f2ce9b','--white':d.textColor||'#ffffff','--cyan':d.accent||'#f2ce9b'}))if(/^#[a-f0-9]{6}$/i.test(value))document.documentElement.style.setProperty(css,value);
  $('showImage').hidden=!d.imageUrl;if(d.imageUrl&&/^https:\/\//.test(d.imageUrl)){$('showImage').src=d.imageUrl;$('showImage').alt=title;$('showImage').referrerPolicy='no-referrer';}
- $('welcomeText').textContent=(d.welcome||'We nodigen je van harte uit voor de feestelijke première van {voorstelling}.').replace(/\{(naam|voornaam|achternaam|volledigenaam|voorstelling|datum|locatie|maxplaatsen)\}/g,(all,k)=>({naam:data.name,voornaam:data.firstName||data.name,achternaam:data.lastName||'',volledigenaam:data.fullName||data.name,voorstelling:title,datum:ev.date,locatie:ev.venue,maxplaatsen:data.max}[k]));
+ $('welcomeText').innerHTML=welcomeMarkup((d.welcome||'We nodigen je van harte uit voor de feestelijke première van {voorstelling}.').replace(/\{(naam|voornaam|achternaam|volledigenaam|voorstelling|datum|locatie|maxplaatsen)\}/g,(all,k)=>({naam:data.name,voornaam:data.firstName||data.name,achternaam:data.lastName||'',volledigenaam:data.fullName||data.name,voorstelling:title,datum:ev.date,locatie:ev.venue,maxplaatsen:data.max}[k])));
  for(const [id,value] of Object.entries({guestName:data.name,eventName:data.event.name,eventDate:data.event.date,eventVenue:data.event.venue,eventAddress:data.event.address})) $(id).textContent=value;
  $('allowance').textContent='Deze uitnodiging is geldig voor maximaal '+data.max+' '+(data.max===1?'persoon.':'personen, inclusief jezelf.');
  $('count').replaceChildren(new Option('Kies het aantal personen',''),...Array.from({length:data.max},(_,i)=>new Option((i+1)+' '+(i===0?'persoon':'personen'),String(i+1))));
