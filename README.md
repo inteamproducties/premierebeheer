@@ -102,3 +102,6 @@ Gasten hebben een Lijststatus (Genodigde of Reserve) en een Opmerking. In de gas
 
 
 Zoeken, sorteren en categorie- en antwoordfilters staan in de kolomkoppen van de gastenlijst.
+
+
+De kolomkoppen gebruiken compacte sorteerpijlen. Categorie- en antwoordfilters klappen alleen op verzoek open.
