@@ -2,6 +2,7 @@
 """Leid het zelfstandige beheer af van hetzelfde beheertemplate als de Sheet."""
 from pathlib import Path
 root = Path(__file__).resolve().parents[1]
+(root / 'assets/seating-engine.js').write_text((root / 'apps-script/SeatingEngine.gs').read_text())
 source = (root / 'apps-script/Admin.html').read_text()
 engine = (root / 'apps-script/MailTemplate.gs').read_text()
 source = source.replace('<?!= createSeatingEngine_.toString() ?>', (root / 'apps-script/SeatingEngine.gs').read_text())
