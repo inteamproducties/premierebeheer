@@ -90,3 +90,6 @@ Beschikbare zaalplannen: Arenberg De Grote (781 plaatsen uit het Jamie-plan), Fa
 Nieuwe voorstellingen krijgen automatisch een eigen privé-Google-werkbestand. Kolom M van het oorspronkelijke tabblad Evenementen is de centrale bestandsindex. Het oorspronkelijke Jamie-bestand blijft behouden. Gasten, pers, categorieën, plaatsing, instellingen en mailwachtrij worden uit het actieve werkbestand gelezen en daarin opgeslagen. In de eigen Sheet kun je gasten invoeren; bij laden in het beheer worden ontbrekende persoonlijke links aangemaakt, zonder mails te versturen. Het bevestigde overzicht wordt bij wijzigingen in de tool en periodieke verwerking bijgewerkt. Voorstellingsinstellingen en mailopmaak beheer je via de tool. Nieuwe werkbestanden starten met verzending uitgeschakeld. De bestaande trigger verwerkt alle werkbestanden met dezelfde one.com-verzendlimieten.
 
 `WorkbookBackend.gs` moet ook in het Apps Script-project staan (of één keer aan AdminBackend.gs worden toegevoegd). Het script gebruikt dezelfde bestaande spreadsheets-machtiging; er worden geen gastgegevens of werkbestand-ID's in de publieke frontend opgeslagen.
+
+
+De knoppen voor het blokkeren en vrijgeven van premièreplaatsen staan apart naast de zaal- en rijselector boven het plan. De zijbalk is gericht op gastselectie en plaatsing.
