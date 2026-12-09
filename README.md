@@ -66,6 +66,11 @@ Installeer ook **SeatingEngine.gs** en **SeatingBackend.gs** in Apps Script (of 
 Het tabblad **Bevestigde gasten**, direct naast Gasten, bevat één rij per bevestigde gast. De kolommen zijn Voornaam, Achternaam, E-mailadres, Voorstelling, Première, Bevestigde plaatsen, Categorie, Toegewezen stoelen, Toegewezen aantal en Plaatsingsstatus. Het overzicht gebruikt de pure customfunctie uit **SheetViews.gs** met de actuele cellen van Gasten, Evenementen, Plaatsing en Categorieën als argumenten. Bij bevestiging, afmelding of gewijzigde plaatsing berekent Sheets de lijst opnieuw; de functie verstuurt niets en leest geen externe gegevens. Bewerk brongegevens in Gasten en plaats gasten in de tool; overschrijf de formule in A2 niet.
 
 Formule voor de Nederlandstalige Sheet:
-`=BEVESTIGDEGASTEN(Gasten!A2:Q;Evenementen!A2:J;Plaatsing!A2:E;'Categorieën'!A2:B)`
+`=BEVESTIGDEGASTEN(Gasten!A1:Q;Evenementen!A2:J;Plaatsing!A2:E;'Categorieën'!A2:B)`
 
 Het zaalplan past op mobiele schermen. De +/− knoppen zoomen tot 500%; twee vingers zoomen rond hun middelpunt en één vinger verschuift het plan. Aanraakbewegingen selecteren geen stoelen. De rode lijnen en rijlabels staan in assets/arenberg-annotations.svg, boven de stoelen en zaalvlakken, met pointer-events:none.
+
+
+### Kolomvolgorde Gasten
+
+De zichtbare volgorde is Voornaam, Achternaam, Categorie, E-mail, Evenement, Antwoord, Aantal, Max plaatsen, Gezelschap, Naam, Actief, Verzendstatus, Bijgewerkt, Uitnodiging verstuurd, Bevestigingsmail, Persoonlijke link en Sleutel. Het script vertaalt deze kolommen op basis van hun vaste kopteksten naar interne indexes. Lezen en schrijven, import, reservaties en mailstatus blijven daardoor onafhankelijk van de zichtbare volgorde. Behoud de kolomnamen; ontbrekende of dubbele verplichte namen worden geweigerd. De bevestigde lijst ontvangt ook de kopteksten (Gasten!A1:Q) om dezelfde vertaling toe te passen.

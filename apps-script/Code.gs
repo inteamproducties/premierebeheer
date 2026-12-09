@@ -35,8 +35,8 @@ function createSheet_(ss,name,data) {
   s.getRange(1,1,1,data[0].length).setBackground('#321854').setFontColor('#ffffff').setFontWeight('bold'); s.autoResizeColumns(1,data[0].length);
 }
 function book_() { const id=PropertiesService.getScriptProperties().getProperty('SHEET_ID'); if(!id) throw new Error('Het gastenbeheer is nog niet ingesteld.'); return SpreadsheetApp.openById(id); }
-function rows_(name) { return book_().getSheetByName(name).getDataRange().getValues(); }
-// Keep original columns stable: existing links, reservations and queued mails retain their indexes.
+function rows_(name) { return (name==='Gasten'?guestSheet_():book_().getSheetByName(name)).getDataRange().getValues(); }
+// Internal indexes remain stable; the visible Gasten columns are resolved by header name.
 function guestNames_(r) {
   const legacy=String(r[0]||'').trim(),parts=legacy.split(/\s+/);
   const explicit=String(r[14]||'').trim()!==''||String(r[15]||'').trim()!=='';
@@ -45,7 +45,7 @@ function guestNames_(r) {
   return {firstName,lastName,name:[firstName,lastName].filter(Boolean).join(' ')};
 }
 function ensureGuestNames_() {
-  const sheet=book_().getSheetByName('Gasten'),rs=rows_('Gasten');
+  const sheet=guestSheet_(),rs=rows_('Gasten');
   if(rs[0]?.[14]==='Voornaam'&&rs[0]?.[15]==='Achternaam')return;
   if(sheet.getMaxColumns()<16)sheet.insertColumnsAfter(sheet.getMaxColumns(),16-sheet.getMaxColumns());
   const names=rs.map((r,i)=>i===0?['Voornaam','Achternaam']:(()=>{const n=guestNames_(r);return [textCell_(n.firstName),textCell_(n.lastName)];})());
@@ -69,7 +69,7 @@ function validateGuest_(r) {
 function baseUrl_(cfg) { const url=String(cfg['Publieke URL']||ScriptApp.getService().getUrl()||''); if(!/^https:\/\/[^?#]+$/.test(url)) throw new Error('Stel een publieke HTTPS-URL zonder parameters in.'); return url; }
 function generateLinks_() {
   locked_(()=>{
-    const cfg=config_(),base=baseUrl_(cfg),s=book_().getSheetByName('Gasten'),rs=rows_('Gasten'); let n=0;
+    const cfg=config_(),base=baseUrl_(cfg),s=guestSheet_(),rs=rows_('Gasten'); let n=0;
     for(let i=1;i<rs.length;i++) {
       const r=rs[i]; if(!r[0]&&!r[1]) continue;
       try { validateGuest_(r); if(!r[4]) { r[4]=Utilities.getUuid()+Utilities.getUuid(); r[12]=true; } r[5]=base+'?uitnodiging='+encodeURIComponent(r[4]); if(!r[13]) r[13]='Link gereed'; s.getRange(i+1,1,1,14).setValues([r.slice(0,14)]); n++; }
@@ -103,7 +103,7 @@ function saveReservation(token,payload) {
       r[6]=payload.status;r[7]=count;r[8]=companions;r[9]=new Date();r[11]='Te versturen';
       // Apostrophe prevents user text from becoming a spreadsheet formula.
       const stored=r.slice(); if(/^[=+@\-]/.test(companions)) stored[8]="'"+companions;
-      book_().getSheetByName('Gasten').getRange(g.row,1,1,14).setValues([stored.slice(0,14)]);
+      guestSheet_().getRange(g.row,1,1,14).setValues([stored.slice(0,14)]);
     }
     return {invitation:view_(r,ev),message:payload.status==='Ja'?'Je reservatie is bevestigd.':'Je afmelding is opgeslagen.'};
   });
@@ -144,7 +144,7 @@ function sendSelected_() {
   const s=SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
   if(s.getName()!=='Gasten') throw new Error('Selecteer de gastenrijen op Gasten.');
   const selection=s.getActiveRange(),keys=[];
-  for(let row=Math.max(2,selection.getRow());row<=selection.getLastRow();row++) keys.push(String(s.getRange(row,5).getValue()));
+  for(let row=Math.max(2,selection.getRow());row<=selection.getLastRow();row++) keys.push(String(guestSheet_().getRange(row,5).getValue()));
   const result=locked_(()=>queueGuests_(keys,'uitnodiging'));
   SpreadsheetApp.getActiveSpreadsheet().toast(result.added+' uitnodigingen klaargezet; '+result.skipped.length+' overgeslagen.');
 }
@@ -152,7 +152,7 @@ function sendConfirmations_() {
   assertSender_();
   locked_(()=>{
     const cfg=config_();if(!truth_(cfg['Verzenden actief'])) return;
-    let quota=mailQuota_(),processed=0;const start=Date.now(),rs=rows_('Gasten'),s=book_().getSheetByName('Gasten');
+    let quota=mailQuota_(),processed=0;const start=Date.now(),rs=rows_('Gasten'),s=guestSheet_();
     for(let i=1;i<rs.length&&quota>0&&processed<15&&Date.now()-start<45000;i++) {
       const r=rs[i];if(r[11]!=='Te versturen'||!truth_(r[12])) continue;processed++;
       s.getRange(i+1,12).setValue('In behandeling — controleer bij onderbreking');SpreadsheetApp.flush();
@@ -168,4 +168,43 @@ function doGet(e) {
   }
   const t=HtmlService.createTemplateFromFile('Index');
   return t.evaluate().setTitle('Jouw première · InTeam Producties').addMetaTag('viewport','width=device-width, initial-scale=1').setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+// Resolve the physical order by headers; never store column positions in guest data.
+function guestColumnMap_(headers) {
+  const names=HEADERS_.concat('Categorie'),map=names.map((name,i)=>{
+    const matches=headers.map((h,n)=>String(h).trim()===name?n:-1).filter(n=>n>=0);
+    if(matches.length>1)throw new Error('Dubbele kolom in Gasten: '+name+'.');
+    if(matches.length)return matches[0];
+    if(i>=14&&!String(headers[i]||'').trim())return i; // Existing sheets before the name/category extension.
+    throw new Error('Kolom '+name+' ontbreekt in Gasten. Herstel de kolomnaam.');
+  });
+  if(new Set(map).size!==names.length)throw new Error('De kolomindeling van Gasten is ongeldig.');
+  return map;
+}
+function canonicalGuestRows_(rows) {
+  if(!rows.length)return [];
+  const map=guestColumnMap_(rows[0]);return rows.map(row=>map.map(i=>row[i]??''));
+}
+function guestSheet_() {
+  const sheet=book_().getSheetByName('Gasten'),raw=sheet.getDataRange().getValues(),map=guestColumnMap_(raw[0]||[]);
+  return {
+    getDataRange:()=>({getValues:()=>raw.map(row=>map.map(i=>row[i]??''))}),
+    getLastRow:()=>sheet.getLastRow(),getMaxRows:()=>sheet.getMaxRows(),getMaxColumns:()=>sheet.getMaxColumns(),
+    insertRowsAfter:(...args)=>sheet.insertRowsAfter(...args),insertColumnsAfter:(...args)=>sheet.insertColumnsAfter(...args),
+    getRange:(row,column,rows=1,columns=1)=>{
+      if(!Number.isInteger(column)||column<1||column+columns-1>map.length)throw new Error('Ongeldig gastenbereik.');
+      const physical=map.slice(column-1,column-1+columns),order=physical.map((col,i)=>({col,i})).sort((a,b)=>a.col-b.col);
+      const range={
+        getValue:()=>sheet.getRange(row,physical[0]+1).getValue(),
+        setValue:value=>{range.setValues(Array.from({length:rows},()=>Array(columns).fill(value)));return range;},
+        setValues:values=>{
+          if(values.length!==rows||values.some(r=>r.length!==columns))throw new Error('Ongeldige gastengegevens.');
+          for(let start=0;start<order.length;){let end=start+1;while(end<order.length&&order[end].col===order[end-1].col+1)end++;
+            const group=order.slice(start,end);sheet.getRange(row,group[0].col+1,rows,group.length).setValues(values.map(r=>group.map(x=>r[x.i])));start=end;
+          }
+          return range;
+        }
+      };return range;
+    }
+  };
 }

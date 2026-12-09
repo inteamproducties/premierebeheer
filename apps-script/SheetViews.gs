@@ -4,6 +4,7 @@
  * @customfunction
  */
 function BEVESTIGDEGASTEN(gasten,evenementen,plaatsing,categorieen) {
+  if(gasten?.[0]?.includes('Naam')&&gasten[0].includes('E-mail'))gasten=canonicalGuestRows_(gasten).slice(1);
   const engine=createSeatingEngine_(),labels=new Map(engine.layout.seats.map(s=>[s.id,s.label]));
   const events=new Map((evenementen||[]).filter(r=>r[0]).map(r=>[String(r[0]),r])),priority=new Map((categorieen||[]).filter(r=>r[0]).map(r=>[String(r[0]),Number(r[1])||0])),states=new Map();
   for(const row of plaatsing||[]){

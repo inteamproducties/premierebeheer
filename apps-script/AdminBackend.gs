@@ -71,7 +71,7 @@ function addGuests_(inputs) {
   if(!Array.isArray(inputs)||inputs.length<1||inputs.length>500) throw new Error('Voeg 1 tot 500 gasten tegelijk toe.');
   const base=baseUrl_(config_()),existing=new Set(rows_('Gasten').slice(1).map(r=>String(r[1]).trim().toLowerCase()+'|'+r[2]));
   const prepared=inputs.map((input,i)=>{try {const r=newGuest_(input,base),id=r[1]+'|'+r[2];if(existing.has(id)) throw new Error('E-mailadres bestaat al voor dit evenement.');existing.add(id);return r;}catch(e){throw new Error('Rij '+(i+1)+': '+e.message);}});
-  const sheet=book_().getSheetByName('Gasten');ensureGuestNames_();ensureGuestCategoryColumn_();appendRows_(sheet,prepared,17);
+  const sheet=guestSheet_();ensureGuestNames_();ensureGuestCategoryColumn_();appendRows_(sheet,prepared,17);
   return {added:prepared.length};
 }
 function importGuests_(text) {
@@ -106,7 +106,7 @@ function cancelJobs_(ids) {
   const s=book_().getSheetByName('Mailwachtrij'),rs=rows_('Mailwachtrij');let cancelled=0;
   rs.forEach((r,i)=>{if(i>0&&ids.includes(r[0])&&r[3]==='Wachtend'){s.getRange(i+1,4).setValue('Geannuleerd');cancelled++;}});return {cancelled};
 }
-function setActive_(key,active) {const g=findGuestAny_(key);book_().getSheetByName('Gasten').getRange(g.row,13).setValue(active===true);return {active:active===true};}
+function setActive_(key,active) {const g=findGuestAny_(key);guestSheet_().getRange(g.row,13).setValue(active===true);return {active:active===true};}
 function findGuestAny_(key) {if(typeof key!=='string'||!/^[a-f0-9-]{72}$/.test(key)) throw new Error('Ongeldige gast.');const rs=rows_('Gasten'),i=rs.findIndex((r,i)=>i>0&&r[4]===key);if(i<1)throw new Error('Gast niet gevonden.');return {r:rs[i],row:i+1};}
 function saveSettings_(p) {
   if(p.url) baseUrl_({'Publieke URL':p.url});
@@ -158,12 +158,12 @@ function processMailQueue_() {
         if(!['uitnodiging','herinnering'].includes(job[1]))throw new Error('Onbekend mailtype');
         // Never automatically retry an ambiguous send.
         s.getRange(i+1,4).setValue('In behandeling');
-        if(job[1]==='uitnodiging')book_().getSheetByName('Gasten').getRange(g.row,11).setValue('In behandeling — controleer bij onderbreking');
+        if(job[1]==='uitnodiging')guestSheet_().getRange(g.row,11).setValue('In behandeling — controleer bij onderbreking');
         SpreadsheetApp.flush();mail_(g.r,false,cfg,job[1]==='herinnering',job[0]);quota--;processed++;
         const stamp=new Date();s.getRange(i+1,4,1,4).setValues([['Verstuurd',job[4],stamp,'']]);
-        const guests=book_().getSheetByName('Gasten');if(job[1]==='uitnodiging')guests.getRange(g.row,11).setValue(stamp);
+        const guests=guestSheet_();if(job[1]==='uitnodiging')guests.getRange(g.row,11).setValue(stamp);
         guests.getRange(g.row,14).setValue(job[1]==='herinnering'?'Herinnering verstuurd aan maildienst':'Uitnodiging verstuurd aan maildienst');
-      } catch(e) {if(e.rateLimited){s.getRange(i+1,4).setValue('Wachtend');if(job[1]==='uitnodiging'&&g)book_().getSheetByName('Gasten').getRange(g.row,11).setValue(g.r[10]||'');s.getRange(i+1,7).setValue('Minuutlimiet bereikt; wacht op volgende verwerking.');break;}s.getRange(i+1,4).setValue('Fout — controleer');s.getRange(i+1,7).setValue(e.message);processed++;}
+      } catch(e) {if(e.rateLimited){s.getRange(i+1,4).setValue('Wachtend');if(job[1]==='uitnodiging'&&g)guestSheet_().getRange(g.row,11).setValue(g.r[10]||'');s.getRange(i+1,7).setValue('Minuutlimiet bereikt; wacht op volgende verwerking.');break;}s.getRange(i+1,4).setValue('Fout — controleer');s.getRange(i+1,7).setValue(e.message);processed++;}
     }
   });
 }
@@ -180,7 +180,7 @@ function updateGuest_(p) {
   if(rows_('Gasten').slice(1).some((x,i)=>i+2!==g.row&&String(x[1]).trim().toLowerCase()===email&&x[2]===r[2])) throw new Error('E-mailadres bestaat al voor dit evenement.');
   if(r[1]!==email&&rows_('Mailwachtrij').slice(1).some(j=>j[2]===p.key&&j[3]==='Wachtend')) throw new Error('Annuleer eerst de wachtende mail voor deze gast voordat je het e-mailadres wijzigt.');
   ensureGuestNames_();
-  const sheet=book_().getSheetByName('Gasten');
+  const sheet=guestSheet_();
   sheet.getRange(g.row,1,1,4).setValues([[name,email,r[2],max]]);
   sheet.getRange(g.row,15,1,2).setValues([[names.firstName,names.lastName]]);
   ensureGuestCategoryColumn_();sheet.getRange(g.row,17).setValue(category);
@@ -226,7 +226,7 @@ function guestCategories_(){
   return Object.entries(GUEST_CATEGORY_DEFAULTS_).map(([name,value])=>({name,priority:Number.isSafeInteger(Number(saved[name]))&&Number(saved[name])>=0?Number(saved[name]):value}));
 }
 function validateCategory_(value){const category=String(value||'').trim().toLowerCase();if(category&&!Object.prototype.hasOwnProperty.call(GUEST_CATEGORY_DEFAULTS_,category))throw new Error('Onbekende gastcategorie.');return category;}
-function ensureGuestCategoryColumn_(){const sheet=book_().getSheetByName('Gasten');if(sheet.getMaxColumns()<17)sheet.insertColumnsAfter(sheet.getMaxColumns(),17-sheet.getMaxColumns());if(rows_('Gasten')[0][16]!=='Categorie')sheet.getRange(1,17).setValue('Categorie');}
+function ensureGuestCategoryColumn_(){const sheet=guestSheet_();if(sheet.getMaxColumns()<17)sheet.insertColumnsAfter(sheet.getMaxColumns(),17-sheet.getMaxColumns());if(rows_('Gasten')[0][16]!=='Categorie')sheet.getRange(1,17).setValue('Categorie');}
 function saveCategoryPriorities_(categories){
   const names=Object.keys(GUEST_CATEGORY_DEFAULTS_);
   if(!Array.isArray(categories)||categories.length!==names.length||new Set(categories.map(c=>c.name)).size!==names.length)throw new Error('Geef elke categorie precies één waarde.');
@@ -236,5 +236,5 @@ function saveCategoryPriorities_(categories){
 }
 function setGuestCategories_(keys,category){
   category=validateCategory_(category);if(!Array.isArray(keys)||!keys.length||keys.length>500)throw new Error('Selecteer 1 tot 500 gasten.');
-  const guests=[...new Set(keys)].map(key=>findGuestAny_(key));ensureGuestCategoryColumn_();const sheet=book_().getSheetByName('Gasten');for(const g of guests)sheet.getRange(g.row,17).setValue(category);return {updated:guests.length};
+  const guests=[...new Set(keys)].map(key=>findGuestAny_(key));ensureGuestCategoryColumn_();const sheet=guestSheet_();for(const g of guests)sheet.getRange(g.row,17).setValue(category);return {updated:guests.length};
 }
