@@ -123,3 +123,6 @@ Categorie wijzigen gebeurt via Bewerken bij de gast; de groepsactie voor categor
 
 
 Een nieuwe bevestiging vereist een expliciete keuze van het aantal personen; de keuzelijst begint leeg. Bestaande bevestigde aantallen blijven zichtbaar bij bewerken.
+
+
+Mailtekst, voetregel en welkomsttekst gebruiken een visuele editor met vet, cursief, opsommingen en opmaak wissen. De bestaande veilige tekstopslag en persoonlijke velden blijven behouden.
