@@ -117,3 +117,6 @@ Categorie en plaatsen staan gecentreerd. De compactere kolommen geven de actiekn
 
 
 Ook de antwoordkolom staat horizontaal en verticaal gecentreerd.
+
+
+Categorie wijzigen gebeurt via Bewerken bij de gast; de groepsactie voor categorie is uit de balk verwijderd.
