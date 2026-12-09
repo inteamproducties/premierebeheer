@@ -126,3 +126,6 @@ Een nieuwe bevestiging vereist een expliciete keuze van het aantal personen; de 
 
 
 Mailtekst, voetregel en welkomsttekst gebruiken een visuele editor met vet, cursief, opsommingen en opmaak wissen. De bestaande veilige tekstopslag en persoonlijke velden blijven behouden.
+
+
+Het live webvoorbeeld toont dezelfde veilige tekstvormgeving binnen het oorspronkelijke tekstvak.
