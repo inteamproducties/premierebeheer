@@ -114,3 +114,6 @@ De gastkolom gebruikt 22% van de tabelbreedte; lange namen en opmerkingen lopen 
 
 
 Categorie en plaatsen staan gecentreerd. De compactere kolommen geven de actieknoppen ruimte op één regel.
+
+
+Ook de antwoordkolom staat horizontaal en verticaal gecentreerd.
