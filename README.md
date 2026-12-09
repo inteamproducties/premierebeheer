@@ -93,3 +93,6 @@ Nieuwe voorstellingen krijgen automatisch een eigen privé-Google-werkbestand. K
 
 
 De knoppen voor het blokkeren en vrijgeven van premièreplaatsen staan apart naast de zaal- en rijselector boven het plan. De zijbalk is gericht op gastselectie en plaatsing.
+
+
+De live voorbeeldselector wisselt tussen uitnodiging, herinnering, reservatiebevestiging, afmelding en de persoonlijke webpagina. De webpreview gebruikt hetzelfde gasttemplate met fictieve gegevens, zonder scripts of opslag. Praktische mailinformatie heeft gelabelde regels voor locatie en tijdschema; foyer en afhaaldeadline zijn instelbaar.
