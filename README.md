@@ -31,7 +31,7 @@ python3 scripts/build-standalone-admin.py
 node --test tests/*.test.cjs
 ```
 
-De mailservice bewaakt 60 verzendingen per voortschrijdende minuut, conform one.com PHP mail. De afgeleide bovengrens is 3600 per voortschrijdend uur; dit is geen afzonderlijke gepubliceerde one.com-uurgrens. De PHP-mailfunctie van one.com vereist scalar coercion in relay.php wegens een interne null-parameter in hun PHP 8.5-mailwrapper. Alle verzoekvelden worden afzonderlijk gevalideerd. HTTPS en ondertekende verzoeken blijven verplicht.
+De mailservice begrenst deze tool tot 30 verzendingen per voortschrijdende minuut en spreidt ze met minstens twee seconden tussen de daadwerkelijke verzendpogingen. De gedeelde, vergrendelde ledger bewaart dit tempo ook na herstarts en bij gelijktijdige verzoeken. De interne uurgrens van 1800 is uitsluitend een eigen bovengrens; het exacte one.com-uurquotum is onbekend. De PHP-mailfunctie van one.com vereist scalar coercion in relay.php wegens een interne null-parameter in hun PHP 8.5-mailwrapper. Alle verzoekvelden worden afzonderlijk gevalideerd. HTTPS en ondertekende verzoeken blijven verplicht.
 
 ## Installatie en onderhoud
 
@@ -49,7 +49,7 @@ Bij een nieuwe omgeving: controleer Apache-afscherming, HTTPS, ondertekende stat
 
 Voornaam en achternaam worden apart opgeslagen in Gasten (kolommen O/P); kolom A blijft de volledige naam. Bestaande namen worden eenmaal op de eerste spatie gesplitst en kunnen in het beheer worden gecorrigeerd. Persoonlijke aanspreking en `{naam}` gebruiken de voornaam; `{voornaam}`, `{achternaam}` en `{volledigenaam}` zijn beschikbaar in de mailopmaak. De oude vierkolomsimport blijft bruikbaar.
 
-Geverifieerd 7 december 2026: https://help.one.com/hc/en-us/articles/115005594205-What-limitations-apply-to-email-size-and-sending — PHP 60/minuut; de 250/uur geldt voor mailclients/Webmail. Het register telt alleen deze tool, geen andere scripts op dezelfde hosting. HTTP 429 vóór acceptatie laat de job wachten; onzekere verzendingen worden niet herhaald.
+Geverifieerd 7 december 2026: https://help.one.com/hc/en-us/articles/115005594205-What-limitations-apply-to-email-size-and-sending — PHP 60/minuut; de 250/uur geldt voor mailclients/Webmail. One.com bevestigde op 9 december 2026 dat PHP-scripts op hetzelfde domein één quotum delen, los van Outlook/Webmail. Er geldt ook een onbekende uurlimiet; bij overschrijding kunnen mails worden geweigerd. Ons register telt alleen deze tool, geen andere scripts. HTTP 429 vóór acceptatie laat de job wachten; onzekere verzendingen worden niet herhaald.
 
 ## Interne plaatsing · Arenberg
 
@@ -91,8 +91,6 @@ Nieuwe voorstellingen krijgen automatisch een eigen privé-Google-werkbestand. K
 
 `WorkbookBackend.gs` moet ook in het Apps Script-project staan (of één keer aan AdminBackend.gs worden toegevoegd). Het script gebruikt dezelfde bestaande spreadsheets-machtiging; er worden geen gastgegevens of werkbestand-ID's in de publieke frontend opgeslagen.
 
-
 De knoppen voor het blokkeren en vrijgeven van premièreplaatsen staan apart naast de zaal- en rijselector boven het plan. De zijbalk is gericht op gastselectie en plaatsing.
-
 
 De live voorbeeldselector wisselt tussen uitnodiging, herinnering, reservatiebevestiging, afmelding en de persoonlijke webpagina. De webpreview gebruikt hetzelfde gasttemplate met fictieve gegevens, zonder scripts of opslag. Praktische mailinformatie heeft gelabelde regels voor locatie en tijdschema; foyer en afhaaldeadline zijn instelbaar.

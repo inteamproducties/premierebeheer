@@ -10,8 +10,12 @@ final class RelayError extends RuntimeException {
 
 final class JamieRelay {
     public const SENDER = 'premiere@inteam-producties.be';
-    public function __construct(private string $secret, private string $ledger, private int $limit = 3600, private mixed $deliver = null, private ?SentArchive $archive = null) {
+    public const MINUTE_LIMIT = 30;
+    public const SEND_INTERVAL_SECONDS = 2.0;
+    public function __construct(private string $secret, private string $ledger, private int $limit = 1800, private mixed $deliver = null, private ?SentArchive $archive = null, private mixed $clock = null, private mixed $sleep = null) {
         if (strlen($secret) < 32 || $limit < 1 || $limit > 3600) throw new RelayError(503, 'Service not configured');
+        $this->clock ??= static fn() => microtime(true);
+        $this->sleep ??= static fn(int $microseconds) => usleep($microseconds);
         $this->deliver ??= static fn($to, $subject, $body, $headers) => mail($to, $subject, $body, $headers, '-f' . self::SENDER);
     }
     public function authorize(string $method, string $path, string $stamp, string $signature, string $body): void {
@@ -40,10 +44,15 @@ final class JamieRelay {
         } finally { flock($file, LOCK_UN); fclose($file); }
     }
     private function limits(array $rows): array {
-        $now=time();
-        $used=static fn(int $seconds): int => count(array_filter($rows,static fn($r)=>$r['created']>$now-$seconds));
+        $now=($this->clock)();
+        $used=static fn(int $seconds): int => count(array_filter($rows,static fn($r)=>($r['submittedAt']??$r['created'])>$now-$seconds));
         $minute=$used(60);$hour=$used(3600);
-        return ['minute'=>['limit'=>60,'used'=>$minute,'remaining'=>max(0,60-$minute)],'hour'=>['limit'=>$this->limit,'used'=>$hour,'remaining'=>max(0,$this->limit-$hour),'derived'=>true]];
+        return ['minute'=>['limit'=>self::MINUTE_LIMIT,'used'=>$minute,'remaining'=>max(0,self::MINUTE_LIMIT-$minute),'intervalSeconds'=>self::SEND_INTERVAL_SECONDS],'hour'=>['limit'=>$this->limit,'used'=>$hour,'remaining'=>max(0,$this->limit-$hour),'derived'=>true,'internal'=>true,'providerLimitKnown'=>false]];
+    }
+    private function pace(array $rows, string $id): void {
+        $last=0.0;foreach($rows as $key=>$row)if($key!==$id)$last=max($last,(float)($row['submittedAt']??$row['created']));
+        $target=$last+self::SEND_INTERVAL_SECONDS;
+        while(($wait=$target-($this->clock)())>0)($this->sleep)((int)ceil($wait*1000000));
     }
     private function remaining(array $rows): int {
         $limits=$this->limits($rows);return min($limits['minute']['remaining'],$limits['hour']['remaining']);
@@ -79,7 +88,7 @@ final class JamieRelay {
                 throw new RelayError(409, 'Previous send uncertain; check before retrying');
             }
             if ($this->remaining($rows) < 1) throw new RelayError(429, 'Rolling minute or hour sending limit reached');
-            $rows[$p['id']] = ['digest'=>$digest,'state'=>'pending','created'=>time()]; $persist($rows);
+            $rows[$p['id']] = ['digest'=>$digest,'state'=>'pending','created'=>($this->clock)()]; $persist($rows);
             $boundary = 'jamie-' . bin2hex(random_bytes(16));
             $headers = ['From'=>'=?UTF-8?B?'.base64_encode($p['name']).'?= <'.self::SENDER.'>', 'Reply-To'=>self::SENDER, 'Date'=>gmdate('D, d M Y H:i:s').' +0000', 'MIME-Version'=>'1.0', 'Content-Type'=>'multipart/alternative; boundary="'.$boundary.'"', 'Message-ID'=>'<'.$p['id'].'@inteam-producties.be>'];
             $body = '';
@@ -90,6 +99,8 @@ final class JamieRelay {
                 foreach($headers as $key=>$value)$mime.=$key.': '.$value."\r\n";
                 $mime.="\r\n".$body;$this->archive->stage($p['id'],$mime);$rows[$p['id']]['archive']='pending';$persist($rows);
             }
+            $this->pace($rows,$p['id']);
+            $rows[$p['id']]['submittedAt']=($this->clock)();$persist($rows);
             try {
                 $ok = ($this->deliver)($p['to'], '=?UTF-8?B?'.base64_encode($p['subject']).'?=', $body, $headers);
             } catch (Throwable $e) { $ok = false; }
@@ -112,7 +123,7 @@ function jamie_endpoint(string $method, string $path): void {
         if (!is_file($file)) throw new RelayError(503, 'Service not configured');
         $cfg = require $file;
         if (!is_array($cfg) || !($cfg['enabled'] ?? false)) throw new RelayError(503, 'Service disabled');
-        $relay = new JamieRelay((string)($cfg['secret'] ?? ''), __DIR__.'/private/ledger.php', 3600, null, new SentArchive(__DIR__.'/private',(string)($cfg['secret']??'')));
+        $relay = new JamieRelay((string)($cfg['secret'] ?? ''), __DIR__.'/private/ledger.php', 1800, null, new SentArchive(__DIR__.'/private',(string)($cfg['secret']??'')));
         $relay->authorize($method, $path, $_SERVER['HTTP_X_JAMIE_TIMESTAMP'] ?? '', $_SERVER['HTTP_X_JAMIE_SIGNATURE'] ?? '', $body);
         if ($method === 'POST' && !str_starts_with(strtolower($_SERVER['CONTENT_TYPE'] ?? ''), 'application/json')) throw new RelayError(415, 'JSON required');
         $result = $method === 'GET' ? $relay->status() : $relay->send(json_decode($body, true, 32, JSON_THROW_ON_ERROR));

@@ -7,6 +7,7 @@ return [
     'admin_origins' => ['https://inteamproducties.github.io'],
     'apps_script_url' => '', // Published /exec URL; no account-specific /u/ path.
     'admin_bridge_secret' => '', // Separate random secret; ADMIN_BRIDGE_SECRET in Apps Script.
-    // PHP mail: hard rolling limit of 60/minute; 3600/hour is derived from that rate.
+    // Own limit: 30/minute, at least 2 seconds between delivery attempts.
+    // Own hourly ceiling: 1800. The provider has an additional unknown hourly quota.
     // Limits are enforced by relay.php, not by a configurable daily budget.
 ];

@@ -29,13 +29,28 @@ $ledger=file_get_contents('/tmp/jamie-tests/ledger.php');check(str_starts_with($
 echo "15 mailservicecontroles geslaagd; geen echte mails verstuurd.\n";
 // Rate limits share the locked ledger and count pending/uncertain attempts as well.
 $rateFile='/tmp/jamie-tests/rate.php';$now=time();$rows=[];
-for($i=0;$i<60;$i++)$rows['seed_'.$i]=['digest'=>'fixture','state'=>$i%2?'accepted':'uncertain','created'=>$now];
+for($i=0;$i<30;$i++)$rows['seed_'.$i]=['digest'=>'fixture','state'=>$i%2?'accepted':'uncertain','created'=>$now];
 file_put_contents($rateFile,"<?php exit; ?>\n".json_encode($rows));$rateCount=0;
 $rate=new JamieRelay($secret,$rateFile,3600,function()use(&$rateCount){$rateCount++;return true;});
-check($rate->status()['remaining']===0,'60/minute not enforced');rejects(fn()=>$rate->send($p),429);check($rateCount===0,'Throttled mail delivered');
+check($rate->status()['remaining']===0,'30/minute not enforced');rejects(fn()=>$rate->send($p),429);check($rateCount===0,'Throttled mail delivered');
 $rows['seed_0']['created']=$now-61;file_put_contents($rateFile,"<?php exit; ?>\n".json_encode($rows));
-check($rate->status()['remaining']===1,'Minute slot did not recover');check($rate->status()['limits']['hour']['used']===60,'Hour history lost');$rate->send($p);check($rateCount===1,'Recovered slot not sent');
+check($rate->status()['remaining']===1,'Minute slot did not recover');check($rate->status()['limits']['hour']['used']===30,'Hour history lost');$rate->send($p);check($rateCount===1,'Recovered slot not sent');
 $rows=[];for($i=0;$i<3600;$i++)$rows['hour_'.$i]=['digest'=>'fixture','state'=>'accepted','created'=>$now-120];
 file_put_contents($rateFile,"<?php exit; ?>\n".json_encode($rows));check($rate->status()['remaining']===0,'Rolling hour ceiling not enforced');rejects(fn()=>$rate->send($p),429);
 $rows['hour_0']['created']=$now-3601;file_put_contents($rateFile,"<?php exit; ?>\n".json_encode($rows));check($rate->status()['remaining']===1,'Hour slot did not recover');
 echo "Minuut- en uurvensters gecontroleerd; geen echte mails verstuurd.\n";
+
+// Pacing uses the persisted domain-service ledger across workers and restarts.
+$fakeNow=2000000000.0;$sleeps=[];$attempts=[];
+$clock=function()use(&$fakeNow){return $fakeNow;};$sleep=function(int $us)use(&$fakeNow,&$sleeps){$sleeps[]=$us;$fakeNow+=$us/1000000;};
+$pacedFile='/tmp/jamie-tests/paced.php';$delivery=function()use(&$attempts,&$fakeNow){$attempts[]=$fakeNow;return true;};
+$paced=new JamieRelay($secret,$pacedFile,1800,$delivery,null,$clock,$sleep);
+for($i=0;$i<30;$i++){$p['id']='paced_message_'.str_pad((string)$i,8,'0',STR_PAD_LEFT);$paced->send($p);}
+check(count($attempts)===30&&$attempts[29]-$attempts[0]>=58,'Thirty mails were not spread over the minute');
+for($i=1;$i<count($attempts);$i++)check($attempts[$i]-$attempts[$i-1]>=2,'Messages burst within two seconds');
+$p['id']='paced_message_overflow';rejects(fn()=>$paced->send($p),429);
+$fakeNow+=2.0;$restart=new JamieRelay($secret,$pacedFile,1800,$delivery,null,$clock,$sleep);$restart->send($p);
+check(count($attempts)===31&&$attempts[30]-$attempts[29]>=2,'Restart bypassed pacing');
+$before=count($attempts);$restart->send($p);check(count($attempts)===$before,'Duplicate bypassed idempotency');
+check($restart->status()['limits']['minute']['limit']===30&&$restart->status()['limits']['minute']['intervalSeconds']===2.0,'Pacing status wrong');
+echo "Dertig mails gespreid, herstart en deduplicatie gecontroleerd met fictieve klok.\n";
