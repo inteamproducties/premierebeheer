@@ -256,12 +256,13 @@ function createSeatingEngine_(){
  const index=new Map(layout.seats.map(s=>[s.id,s]));
  function empty(){return {layout:layout.id,revision:0,seats:{}};}
  function validate(state){
-  if(!state||state.layout!==layout.id||!Number.isSafeInteger(state.revision)||state.revision<0||!state.seats||Array.isArray(state.seats)||typeof state.seats!=='object')throw Error('Ongeldige opgeslagen plaatsing.');
+  if(!state||state.layout!==layout.id||!Number.isSafeInteger(state.revision)||state.revision<0||!state.seats||(Array.isArray(state.seats)&&state.seats.length!==0)||typeof state.seats!=='object')throw Error('Ongeldige opgeslagen plaatsing.');
   for(const [id,owner] of Object.entries(state.seats))if(!index.has(id)||typeof owner!=='string'||owner.length>100)throw Error('Ongeldige opgeslagen plaats.');
-  return state;
+  // The PHP JSON bridge represents an empty object as an empty array.
+  return Array.isArray(state.seats)?{...state,seats:{}}:state;
  }
  function apply(state,p,people){
-  validate(state);
+  state=validate(state);
   if(p.layout!==layout.id)throw Error('Het zaalplan is gewijzigd. Laad de plaatsing opnieuw.');
   if(p.revision!==state.revision)throw Error('Een andere beheerder heeft de plaatsing gewijzigd. Laad de plaatsing opnieuw.');
   if(!['reserve','release','assign','unassign'].includes(p.operation)||!Array.isArray(p.ids)||p.ids.length<1||p.ids.length>layout.seats.length||new Set(p.ids).size!==p.ids.length||p.ids.some(id=>!index.has(id)))throw Error('Selecteer geldige plaatsen.');
