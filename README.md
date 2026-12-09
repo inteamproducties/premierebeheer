@@ -120,3 +120,6 @@ Ook de antwoordkolom staat horizontaal en verticaal gecentreerd.
 
 
 Categorie wijzigen gebeurt via Bewerken bij de gast; de groepsactie voor categorie is uit de balk verwijderd.
+
+
+Een nieuwe bevestiging vereist een expliciete keuze van het aantal personen; de keuzelijst begint leeg. Bestaande bevestigde aantallen blijven zichtbaar bij bewerken.
