@@ -111,3 +111,6 @@ De gastenlijst verbergt de kolom Première: de actieve voorstelling staat bovena
 
 
 De gastkolom gebruikt 22% van de tabelbreedte; lange namen en opmerkingen lopen door op een nieuwe regel.
+
+
+Categorie en plaatsen staan gecentreerd. De compactere kolommen geven de actieknoppen ruimte op één regel.
