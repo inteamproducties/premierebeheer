@@ -74,3 +74,7 @@ Het zaalplan past op mobiele schermen. De +/− knoppen zoomen tot 500%; twee vi
 ### Kolomvolgorde Gasten
 
 De zichtbare volgorde is Voornaam, Achternaam, Categorie, E-mail, Evenement, Antwoord, Aantal, Max plaatsen, Gezelschap, Naam, Actief, Verzendstatus, Bijgewerkt, Uitnodiging verstuurd, Bevestigingsmail, Persoonlijke link en Sleutel. Het script vertaalt deze kolommen op basis van hun vaste kopteksten naar interne indexes. Lezen en schrijven, import, reservaties en mailstatus blijven daardoor onafhankelijk van de zichtbare volgorde. Behoud de kolomnamen; ontbrekende of dubbele verplichte namen worden geweigerd. De bevestigde lijst ontvangt ook de kopteksten (Gasten!A1:Q) om dezelfde vertaling toe te passen.
+
+### Persquotum per première
+
+In **Perslijst** en **Voorstelling instellen** stel je een persquotum in (Evenementen, kolom K). Dit houdt plaatsen vrij zonder fictief perscontact. Capaciteitscontrole telt bevestigde gastplaatsen plus het hoogste van persquotum en plaatsen van echte perscontacten. Echte perscontacten gebruiken dus het quotum; overschrijding telt extra mee. Het quotum verstuurt geen mails en wijst geen specifieke stoelnummers toe. De interne kaart blijft apart beheerd.

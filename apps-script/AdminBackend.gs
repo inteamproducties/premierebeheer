@@ -26,6 +26,7 @@ function adminApi(session,action,payload) {
   return locked_(()=>{
     let result;
     switch(action) {
+      case 'pressQuota': result=savePressQuota_(payload);break;
       case 'pressSave': result=savePress_(payload);break;
       case 'pressDelete': result=deletePress_(payload.id);break;
       case 'categories': result=saveCategoryPriorities_(payload.categories);break;
@@ -127,12 +128,15 @@ function saveEvent_(p) {
   const capacity=Number(p.capacity),deadline=p.deadline?new Date(p.deadline):'';
   if(!Number.isInteger(capacity)||capacity<0)throw new Error('Capaciteit moet een positief geheel getal of 0 zijn.');
   if(deadline&&!Number.isFinite(deadline.getTime()))throw new Error('Ongeldige antwoorddeadline.');
-  const used=rows_('Gasten').slice(1).reduce((n,r)=>n+(r[2]===code&&r[6]==='Ja'?Number(r[7])||0:0),0)+pressSeats_(code);
+  const pressQuota=p.pressQuota===undefined?(i>0?Number(rs[i][10])||0:0):Number(p.pressQuota);
+  if(!Number.isSafeInteger(pressQuota)||pressQuota<0)throw new Error('Kies een positief geheel persquotum of 0.');
+  const used=rows_('Gasten').slice(1).reduce((n,r)=>n+(r[2]===code&&r[6]==='Ja'?Number(r[7])||0:0),0)+Math.max(pressQuota,pressContactSeats_(code));
   if(capacity>0&&capacity<used)throw new Error('Capaciteit kan niet onder het reeds bevestigde aantal liggen.');
   const row=[code,textCell_(p.name),textCell_(p.date),textCell_(p.venue),textCell_(p.address||''),deadline,capacity,p.open===true,textCell_(p.title)];
   const sheet=book_().getSheetByName('Evenementen');
   if(i<1)appendRows_(sheet,[row.concat(JSON.stringify(createMailEngine_().normalize({})))],10);
   else sheet.getRange(i+1,1,1,9).setValues([row]);
+  sheet.getRange(1,11).setValue('Persquotum');sheet.getRange(i<1?sheet.getLastRow():i+1,11).setValue(pressQuota);
   return {saved:true,code};
 }
 function saveMailDesign_(p) {
@@ -198,7 +202,18 @@ function pressEntries_() {
   const sheet=book_().getSheetByName('Pers');if(!sheet)return [];
   return sheet.getDataRange().getValues().slice(1).filter(r=>r[0]).map(r=>({id:String(r[0]),firstName:String(r[1]),lastName:String(r[2]),outlet:String(r[3]),email:String(r[4]),event:String(r[5]),count:Number(r[6])||0,notes:String(r[7]||'')}));
 }
-function pressSeats_(event,exceptId) {return pressEntries_().filter(p=>p.event===event&&p.id!==exceptId).reduce((n,p)=>n+p.count,0);}
+function pressContactSeats_(event,exceptId) {return pressEntries_().filter(p=>p.event===event&&p.id!==exceptId).reduce((n,p)=>n+p.count,0);}
+// Named press contacts consume the quota; only overflow reserves extra capacity.
+function pressSeats_(event) {return Math.max(event_(event).pressQuota||0,pressContactSeats_(event));}
+function savePressQuota_(p) {
+  const quota=Number(p.quota),ev=event_(p.event);
+  if(!Number.isSafeInteger(quota)||quota<0)throw new Error('Kies een positief geheel persquotum of 0.');
+  const used=rows_('Gasten').slice(1).filter(r=>r[2]===ev.code&&r[6]==='Ja').reduce((n,r)=>n+(Number(r[7])||0),0)+Math.max(quota,pressContactSeats_(ev.code));
+  if(ev.capacity>0&&used>ev.capacity)throw new Error('Het persquotum past niet binnen de capaciteit.');
+  const sheet=book_().getSheetByName('Evenementen'),i=rows_('Evenementen').findIndex((r,i)=>i>0&&r[0]===ev.code);
+  sheet.getRange(1,11).setValue('Persquotum');sheet.getRange(i+1,11).setValue(quota);
+  return {saved:true};
+}
 function savePress_(p) {
   const names=inputGuestNames_(p),event=String(p.event||''),count=Number(p.count),email=String(p.email||'').trim().toLowerCase(),outlet=String(p.outlet||'').trim(),notes=String(p.notes||'').trim();
   if(!Number.isSafeInteger(count)||count<1)throw new Error('Kies een positief geheel aantal persplaatsen.');
@@ -206,8 +221,8 @@ function savePress_(p) {
   if(outlet.length>200||notes.length>500)throw new Error('Gebruik maximaal 200 tekens voor het medium en 500 voor de opmerking.');
   const entries=pressEntries_(),old=p.id?entries.find(x=>x.id===p.id):null;
   if(p.id&&!old)throw new Error('Perscontact niet gevonden.');
-  const ev=event_(event),used=rows_('Gasten').slice(1).filter(r=>r[2]===event&&r[6]==='Ja').reduce((n,r)=>n+(Number(r[7])||0),0)+pressSeats_(event,p.id);
-  if(ev.capacity>0&&used+count>ev.capacity)throw new Error('Er zijn onvoldoende plaatsen beschikbaar voor deze persreservatie.');
+  const ev=event_(event),used=rows_('Gasten').slice(1).filter(r=>r[2]===event&&r[6]==='Ja').reduce((n,r)=>n+(Number(r[7])||0),0);
+  if(ev.capacity>0&&used+Math.max(ev.pressQuota||0,pressContactSeats_(event,p.id)+count)>ev.capacity)throw new Error('Er zijn onvoldoende plaatsen beschikbaar voor deze persreservatie.');
   const id=old?old.id:Utilities.getUuid();
   createSheet_(book_(),'Pers',[['ID','Voornaam','Achternaam','Medium','E-mail','Evenement','Plaatsen','Opmerking']]);
   const sheet=book_().getSheetByName('Pers'),rows=sheet.getDataRange().getValues(),index=rows.findIndex((r,i)=>i>0&&r[0]===id);

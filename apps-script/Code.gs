@@ -20,7 +20,7 @@ function setup_() {
   createSheet_(ss,'Gasten', [HEADERS_]);
   createSheet_(ss,'Pers',[['ID','Voornaam','Achternaam','Medium','E-mail','Evenement','Plaatsen','Opmerking']]);
   ensureGuestNames_();
-  createSheet_(ss,'Evenementen', [['Code','Naam','Datum en uur','Locatie','Adres','Antwoorddeadline','Capaciteit','Open','Voorstelling','Mailopmaak']]);
+  createSheet_(ss,'Evenementen', [['Code','Naam','Datum en uur','Locatie','Adres','Antwoorddeadline','Capaciteit','Open','Voorstelling','Mailopmaak','Persquotum']]);
   createSheet_(ss,'Instellingen', [['Instelling','Waarde'],['Publieke URL',''],['Afzendernaam','InTeam Producties'],['Antwoordadres','premiere@inteam-producties.be'],['Verzenden actief',false]]);
   createSheet_(ss,'Mailwachtrij', [QUEUE_HEADERS_]);
   createSheet_(ss,'Logboek', [['Tijdstip','Beheerder','Actie','Details']]);
@@ -59,7 +59,7 @@ function event_(code) {
   if(!r) throw new Error('Dit evenement is niet beschikbaar.');
   const title=String(r[8]||(['antwerpen','gent'].includes(r[0])?'Everybody’s Talking About Jamie':r[1]));
   const design=createMailEngine_().normalize(r[9]?JSON.parse(r[9]):{});
-  return {title,design,code:r[0],name:String(r[1]),date:String(r[2]),venue:String(r[3]),address:String(r[4]),deadline:r[5] ? new Date(r[5]).getTime():null,capacity:Number(r[6]),open:truth_(r[7])};
+  return {title,design,code:r[0],name:String(r[1]),date:String(r[2]),venue:String(r[3]),address:String(r[4]),deadline:r[5] ? new Date(r[5]).getTime():null,capacity:Number(r[6]),pressQuota:Math.max(0,Number(r[10])||0),open:truth_(r[7])};
 }
 function validateGuest_(r) {
   if(!String(r[0]).trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(r[1]).trim())) throw new Error('Vul een naam en geldig e-mailadres in.');
