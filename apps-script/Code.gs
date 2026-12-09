@@ -61,7 +61,11 @@ function event_(code) {
   const design=createMailEngine_().normalize(r[9]?JSON.parse(r[9]):{});
   return {title,design,code:r[0],name:String(r[1]),date:String(r[2]),venue:String(r[3]),address:String(r[4]),deadline:r[5] ? new Date(r[5]).getTime():null,capacity:Number(r[6]),pressQuota:Math.max(0,Number(r[10])||0),seatingLayout:String(r[11]||'')||(/arenberg/i.test(String(r[3]))?'arenberg-jamie-2026-v1':''),open:truth_(r[7])};
 }
+function isReserve_(r){return String(r[17]||'').trim().toLowerCase()==='reserve';}
+function guestIssues_(r){const issues=[];if(!String(r[15]||'').trim()&&r.length>=19)issues.push('Achternaam ontbreekt');if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(r[1]||'').trim()))issues.push('Controleer e-mailadres');return issues;}
 function validateGuest_(r) {
+  if(isReserve_(r))throw new Error('Reserve: verplaats deze persoon eerst naar de genodigden.');
+  if(r.length>=19&&guestIssues_(r).length)throw new Error('Controle nodig: '+guestIssues_(r).join('; '));
   if(!String(r[0]).trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(r[1]).trim())) throw new Error('Vul een naam en geldig e-mailadres in.');
   if(!Number.isInteger(Number(r[3])) || Number(r[3])<1 || Number(r[3])>20) throw new Error('Max plaatsen moet een geheel getal van 1 tot 20 zijn.');
   if(typeof EVENT_CONTEXT_CODE_!=='undefined'&&EVENT_ADMIN_CONTEXT_&&EVENT_CONTEXT_CODE_&&r[2]!==EVENT_CONTEXT_CODE_)throw new Error('Gebruik de evenementcode van de actieve voorstelling: '+EVENT_CONTEXT_CODE_);
@@ -83,7 +87,7 @@ function generateLinks_() {
 function findGuest_(token){return typeof findGuestAcrossWorkbooks_==='function'?findGuestAcrossWorkbooks_(token):findGuestInBook_(token);}
 function findGuestInBook_(token) {
   if(typeof token!=='string'|| !/^[a-f0-9-]{72}$/.test(token)) throw new Error('Deze uitnodigingslink is ongeldig. Gebruik de volledige link uit je mail.');
-  const rs=rows_('Gasten'),i=rs.findIndex((r,i)=>i>0&&r[4]===token&&truth_(r[12]));
+  const rs=rows_('Gasten'),i=rs.findIndex((r,i)=>i>0&&r[4]===token&&truth_(r[12])&&!isReserve_(r)&&!guestIssues_(r).length);
   if(i<1) throw new Error('Deze uitnodiging is niet beschikbaar. Neem contact op met InTeam Producties.');
   return {r:rs[i],row:i+1,all:rs};
 }
@@ -99,7 +103,7 @@ function saveReservation(token,payload) {
     const companions=payload.status==='Ja'?String(payload.companions||'').trim():'';
     if(companions.length>500) throw new Error('Gebruik maximaal 500 tekens voor je gezelschap.');
     if(!Number.isFinite(ev.capacity)||ev.capacity<0) throw new Error('De zaalcapaciteit is niet correct ingesteld.');
-    const used=g.all.slice(1).reduce((n,x,i)=>n+(i+2!==g.row&&x[2]===r[2]&&x[6]==='Ja'?Number(x[7])||0:0),0);
+    const used=g.all.slice(1).reduce((n,x,i)=>n+(i+2!==g.row&&x[2]===r[2]&&x[6]==='Ja'&&!isReserve_(x)?Number(x[7])||0:0),0);
     if(ev.capacity>0 && used+pressSeats_(r[2])+count>ev.capacity) throw new Error('Er zijn onvoldoende plaatsen beschikbaar. Neem contact op met InTeam Producties.');
     const changed=r[6]!==payload.status || Number(r[7])!==count || String(r[8]||'')!==companions;
     if(changed) {
@@ -175,7 +179,7 @@ function doGet(e) {
 }
 // Resolve the physical order by headers; never store column positions in guest data.
 function guestColumnMap_(headers) {
-  const names=HEADERS_.concat('Categorie'),map=names.map((name,i)=>{
+  const names=HEADERS_.concat('Categorie',...(['Lijststatus','Opmerking'].every(n=>headers.includes(n))?['Lijststatus','Opmerking']:[])),map=names.map((name,i)=>{
     const matches=headers.map((h,n)=>String(h).trim()===name?n:-1).filter(n=>n>=0);
     if(matches.length>1)throw new Error('Dubbele kolom in Gasten: '+name+'.');
     if(matches.length)return matches[0];

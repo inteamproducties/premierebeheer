@@ -38,7 +38,7 @@ function prepareWorkbookGuests_(){
  if(!EVENT_BOOK_ID_)return;
  const sheet=guestSheet_(),rows=rows_('Gasten'),base=baseUrl_(config_());
  for(let i=1;i<rows.length;i++){const r=rows[i];if(!r[0]&&!r[1]&&!r[14]&&!r[15])continue;
-  if(!r[0])r[0]=guestNames_(r).name;if(!r[2])r[2]=EVENT_BOOK_CODE_;if(!r[3])r[3]=2;if(r[12]==='')r[12]=true;
+  if(!r[0])r[0]=guestNames_(r).name;if(!r[2])r[2]=EVENT_BOOK_CODE_;if(!r[3])r[3]=2;if(r[12]==='')r[12]=!isReserve_(r)&&!guestIssues_(r).length;
   if(r[4])continue;
   try{validateGuest_(r);r[4]=Utilities.getUuid()+Utilities.getUuid();r[5]=base+'?uitnodiging='+r[4];r[13]='Link gereed';sheet.getRange(i+1,1,1,17).setValues([r.slice(0,17)]);}catch(e){sheet.getRange(i+1,14).setValue(e.message);}
  }

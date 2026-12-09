@@ -11,7 +11,7 @@ function seatingRecord_(event) {
 }
 function seatingPeople_(event) {
   const categories=guestCategories_();
-  const guests=rows_('Gasten').slice(1).filter(r=>r[2]===event&&r[6]==='Ja'&&Number(r[7])>0).map(r=>({id:'g:'+r[4],name:guestNames_(r).name,count:Number(r[7]),category:String(r[16]||''),priority:categories.find(c=>c.name===r[16])?.priority||0,kind:'Gast'}));
+  const guests=rows_('Gasten').slice(1).filter(r=>r[2]===event&&r[6]==='Ja'&&String(r[17]||'').trim().toLowerCase()!=='reserve'&&Number(r[7])>0).map(r=>({id:'g:'+r[4],name:guestNames_(r).name,count:Number(r[7]),category:String(r[16]||''),priority:categories.find(c=>c.name===r[16])?.priority||0,kind:'Gast'}));
   const press=pressEntries_().filter(p=>p.event===event).map(p=>({id:'p:'+p.id,name:p.firstName+' '+p.lastName,count:p.count,category:p.outlet,priority:0,kind:'Pers'}));
   return guests.concat(press).sort((a,b)=>b.priority-a.priority||a.name.localeCompare(b.name,'nl'));
 }

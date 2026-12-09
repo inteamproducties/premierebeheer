@@ -94,3 +94,8 @@ Nieuwe voorstellingen krijgen automatisch een eigen privé-Google-werkbestand. K
 De knoppen voor het blokkeren en vrijgeven van premièreplaatsen staan apart naast de zaal- en rijselector boven het plan. De zijbalk is gericht op gastselectie en plaatsing.
 
 De live voorbeeldselector wisselt tussen uitnodiging, herinnering, reservatiebevestiging, afmelding en de persoonlijke webpagina. De webpreview gebruikt hetzelfde gasttemplate met fictieve gegevens, zonder scripts of opslag. Praktische mailinformatie heeft gelabelde regels voor locatie en tijdschema; foyer en afhaaldeadline zijn instelbaar.
+
+
+### Genodigden en reserves
+
+Gasten hebben een Lijststatus (Genodigde of Reserve) en een Opmerking. In de gastenlijst kies je de lijst, selecteer je personen en gebruik je Naar genodigden. Dit maakt geen mail aan. Reserves kunnen niet worden geactiveerd, uitgenodigd of geplaatst en tellen niet mee bij bevestigde plaatsen. Onvolledige importregels blijven geblokkeerd met Controle nodig tot ze zijn aangevuld. Gasten met een antwoord of al verstuurde/klaargezette uitnodiging kunnen niet terug naar reserves. De bestaande kolomvolgorde blijft behouden; de twee nieuwe kolommen worden toegevoegd. Een import kan naast de vijf basiskolommen Categorie, Lijststatus en Opmerking bevatten.

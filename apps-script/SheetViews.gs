@@ -13,7 +13,7 @@ function BEVESTIGDEGASTEN(gasten,evenementen,plaatsing,categorieen) {
     let state;try{const raw=JSON.parse(row.slice(1,5).join('')),engine=createSeatingEngine_(raw.layout);state=engine.validate(raw);layouts.set(String(row[0]),engine.layout);}catch(e){throw new Error('Controleer de opgeslagen plaatsing voor '+row[0]+'.');}
     states.set(String(row[0]),state);
   }
-  const confirmed=(gasten||[]).filter(r=>r[6]==='Ja'&&(r[0]||r[1])).map(r=>{
+  const confirmed=(gasten||[]).filter(r=>r[6]==='Ja'&&String(r[17]||'').trim().toLowerCase()!=='reserve'&&(r[0]||r[1])).map(r=>{
     const event=events.get(String(r[2]))||[],names=guestNames_(r),count=Number(r[7])||0,owner='g:'+String(r[4]),state=states.get(String(r[2]));
     const seats=state?layouts.get(String(r[2])).seats.filter(s=>state.seats[s.id]===owner):[];
     const status=seats.length>count?'Controleer: te veel toegewezen':seats.length===count&&count>0?'Volledig geplaatst':'Nog '+Math.max(0,count-seats.length)+' te plaatsen';
