@@ -13,8 +13,17 @@ function createSeatingEngine_(){
   state=validate(state);
   if(p.layout!==layout.id)throw Error('Het zaalplan is gewijzigd. Laad de plaatsing opnieuw.');
   if(p.revision!==state.revision)throw Error('Een andere beheerder heeft de plaatsing gewijzigd. Laad de plaatsing opnieuw.');
-  if(!['reserve','release','assign','unassign'].includes(p.operation)||!Array.isArray(p.ids)||p.ids.length<1||p.ids.length>layout.seats.length||new Set(p.ids).size!==p.ids.length||p.ids.some(id=>!index.has(id)))throw Error('Selecteer geldige plaatsen.');
+  if(!['reserve','release','assign','unassign','move'].includes(p.operation)||!Array.isArray(p.ids)||p.ids.length<1||p.ids.length>layout.seats.length||new Set(p.ids).size!==p.ids.length||p.ids.some(id=>!index.has(id)))throw Error('Selecteer geldige plaatsen.');
   const seats={...state.seats};
+  if(p.operation==='move'){
+   const from=p.from,person=people.find(x=>x.id===p.person);
+   if(!person)throw Error('Kies een bevestigde gast of perscontact van deze voorstelling.');
+   if(!Array.isArray(from)||from.length!==p.ids.length||new Set(from).size!==from.length||from.some(id=>!index.has(id)||seats[id]!==person.id))throw Error('Selecteer evenveel nieuwe plaatsen als oorspronkelijke toegewezen plaatsen.');
+   if(p.ids.some(id=>!Object.prototype.hasOwnProperty.call(seats,id)))throw Error('Kies plaatsen die al voor de première geblokkeerd zijn.');
+   if(p.ids.some(id=>seats[id]&&!from.includes(id)))throw Error('Een nieuwe plaats is al toegewezen. Kies vrije premièreplaatsen.');
+   if(Object.values(seats).filter(owner=>owner===person.id).length>person.count)throw Error('Controleer eerst de gewijzigde reservatie: er zijn te veel plaatsen toegewezen.');
+   from.forEach(id=>seats[id]='');p.ids.forEach(id=>seats[id]=person.id);
+  }
   if(p.operation==='assign'){
    const person=people.find(x=>x.id===p.person);if(!person)throw Error('Kies een bevestigde gast of perscontact van deze voorstelling.');
    if(p.ids.some(id=>!Object.prototype.hasOwnProperty.call(seats,id)))throw Error('Blokkeer deze plaatsen eerst voor de première.');

@@ -78,3 +78,7 @@ De zichtbare volgorde is Voornaam, Achternaam, Categorie, E-mail, Evenement, Ant
 ### Persquotum per première
 
 In **Perslijst** en **Voorstelling instellen** stel je een persquotum in (Evenementen, kolom K). Dit houdt plaatsen vrij zonder fictief perscontact. Capaciteitscontrole telt bevestigde gastplaatsen plus het hoogste van persquotum en plaatsen van echte perscontacten. Echte perscontacten gebruiken dus het quotum; overschrijding telt extra mee. Het quotum verstuurt geen mails en wijst geen specifieke stoelnummers toe. De interne kaart blijft apart beheerd.
+
+Het bedieningspaneel naast de kaart heeft op desktop dezelfde hoogte als het zaalplan en een eigen schuifbalk. Selecteer een toegewezen stoel om de eigenaar te zien. Je kunt de selectie vrijmaken of **Geselecteerde plaatsing verplaatsen** kiezen: selecteer vervolgens evenveel vrije premièreplaatsen en sla de verplaatsing op. De wissel wordt als één wijziging met revisiecontrole opgeslagen; bij een fout blijven de oorspronkelijke toewijzingen behouden. Meerdere geselecteerde stoelen moeten van dezelfde gast zijn. Dit stuurt geen mails.
+
+Op 100% past het volledige plan in de breedte én hoogte van het kaartframe. De zoom schaalt beide afmetingen; **Overzicht** herstelt 100% en de beginpositie. Mobiel knijpen en schuiven blijven beschikbaar bij inzoomen.
