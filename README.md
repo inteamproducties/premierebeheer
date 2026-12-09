@@ -82,3 +82,11 @@ In **Perslijst** en **Voorstelling instellen** stel je een persquotum in (Evenem
 Het bedieningspaneel naast de kaart heeft op desktop dezelfde hoogte als het zaalplan en een eigen schuifbalk. Selecteer een toegewezen stoel om de eigenaar te zien. Je kunt de selectie vrijmaken of **Geselecteerde plaatsing verplaatsen** kiezen: selecteer vervolgens evenveel vrije premièreplaatsen en sla de verplaatsing op. De wissel wordt als één wijziging met revisiecontrole opgeslagen; bij een fout blijven de oorspronkelijke toewijzingen behouden. Meerdere geselecteerde stoelen moeten van dezelfde gast zijn. Dit stuurt geen mails.
 
 Op 100% past het volledige plan in de breedte én hoogte van het kaartframe. De zoom schaalt beide afmetingen; **Overzicht** herstelt 100% en de beginpositie. Mobiel knijpen en schuiven blijven beschikbaar bij inzoomen.
+
+### Zalen en afzonderlijke werkbestanden
+
+Beschikbare zaalplannen: Arenberg De Grote (781 plaatsen uit het Jamie-plan), Fakkeltheater Rode Zaal (268) en Fakkeltheater Zwarte Zaal (150). De twee Fakkelplannen volgen de officiële PDF-plannen, met podium onderaan. Bekijk ze zonder voorstelling op `zaalplannen.html`; kies bij Voorstelling instellen het juiste zaalplan. Een zaalwissel met bestaande premièreblokkeringen wordt geweigerd.
+
+Nieuwe voorstellingen krijgen automatisch een eigen privé-Google-werkbestand. Kolom M van het oorspronkelijke tabblad Evenementen is de centrale bestandsindex. Het oorspronkelijke Jamie-bestand blijft behouden. Gasten, pers, categorieën, plaatsing, instellingen en mailwachtrij worden uit het actieve werkbestand gelezen en daarin opgeslagen. In de eigen Sheet kun je gasten invoeren; bij laden in het beheer worden ontbrekende persoonlijke links aangemaakt, zonder mails te versturen. Het bevestigde overzicht wordt bij wijzigingen in de tool en periodieke verwerking bijgewerkt. Voorstellingsinstellingen en mailopmaak beheer je via de tool. Nieuwe werkbestanden starten met verzending uitgeschakeld. De bestaande trigger verwerkt alle werkbestanden met dezelfde one.com-verzendlimieten.
+
+`WorkbookBackend.gs` moet ook in het Apps Script-project staan (of één keer aan AdminBackend.gs worden toegevoegd). Het script gebruikt dezelfde bestaande spreadsheets-machtiging; er worden geen gastgegevens of werkbestand-ID's in de publieke frontend opgeslagen.

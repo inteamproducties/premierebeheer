@@ -20,7 +20,7 @@ function setup_() {
   createSheet_(ss,'Gasten', [HEADERS_]);
   createSheet_(ss,'Pers',[['ID','Voornaam','Achternaam','Medium','E-mail','Evenement','Plaatsen','Opmerking']]);
   ensureGuestNames_();
-  createSheet_(ss,'Evenementen', [['Code','Naam','Datum en uur','Locatie','Adres','Antwoorddeadline','Capaciteit','Open','Voorstelling','Mailopmaak','Persquotum']]);
+  createSheet_(ss,'Evenementen', [['Code','Naam','Datum en uur','Locatie','Adres','Antwoorddeadline','Capaciteit','Open','Voorstelling','Mailopmaak','Persquotum','Zaalplan']]);
   createSheet_(ss,'Instellingen', [['Instelling','Waarde'],['Publieke URL',''],['Afzendernaam','InTeam Producties'],['Antwoordadres','premiere@inteam-producties.be'],['Verzenden actief',false]]);
   createSheet_(ss,'Mailwachtrij', [QUEUE_HEADERS_]);
   createSheet_(ss,'Logboek', [['Tijdstip','Beheerder','Actie','Details']]);
@@ -34,8 +34,8 @@ function createSheet_(ss,name,data) {
   const s=ss.insertSheet(name); s.getRange(1,1,data.length,data[0].length).setValues(data); s.setFrozenRows(1);
   s.getRange(1,1,1,data[0].length).setBackground('#321854').setFontColor('#ffffff').setFontWeight('bold'); s.autoResizeColumns(1,data[0].length);
 }
-function book_() { const id=PropertiesService.getScriptProperties().getProperty('SHEET_ID'); if(!id) throw new Error('Het gastenbeheer is nog niet ingesteld.'); return SpreadsheetApp.openById(id); }
-function rows_(name) { return (name==='Gasten'?guestSheet_():book_().getSheetByName(name)).getDataRange().getValues(); }
+function book_() { const id=(typeof currentWorkbookId_==='function'?currentWorkbookId_():'')||PropertiesService.getScriptProperties().getProperty('SHEET_ID'); if(!id) throw new Error('Het gastenbeheer is nog niet ingesteld.'); return SpreadsheetApp.openById(id); }
+function rows_(name) { if(name==='Evenementen'&&typeof eventIndex_==='function')return eventIndex_();return (name==='Gasten'?guestSheet_():book_().getSheetByName(name)).getDataRange().getValues(); }
 // Internal indexes remain stable; the visible Gasten columns are resolved by header name.
 function guestNames_(r) {
   const legacy=String(r[0]||'').trim(),parts=legacy.split(/\s+/);
@@ -55,15 +55,17 @@ function config_() { return Object.fromEntries(rows_('Instellingen').slice(1).ma
 function truth_(v) { return v===true || String(v).toLowerCase()==='true' || String(v).toLowerCase()==='ja'; }
 function locked_(fn) { const l=LockService.getScriptLock(); l.waitLock(20000); try { return fn(); } finally { SpreadsheetApp.flush(); l.releaseLock(); } }
 function event_(code) {
-  const r=rows_('Evenementen').slice(1).find(r=>r[0]===code);
+  const r=typeof eventRow_==='function'?eventRow_(code):rows_('Evenementen').slice(1).find(r=>r[0]===code);
   if(!r) throw new Error('Dit evenement is niet beschikbaar.');
   const title=String(r[8]||(['antwerpen','gent'].includes(r[0])?'Everybody’s Talking About Jamie':r[1]));
   const design=createMailEngine_().normalize(r[9]?JSON.parse(r[9]):{});
-  return {title,design,code:r[0],name:String(r[1]),date:String(r[2]),venue:String(r[3]),address:String(r[4]),deadline:r[5] ? new Date(r[5]).getTime():null,capacity:Number(r[6]),pressQuota:Math.max(0,Number(r[10])||0),open:truth_(r[7])};
+  return {title,design,code:r[0],name:String(r[1]),date:String(r[2]),venue:String(r[3]),address:String(r[4]),deadline:r[5] ? new Date(r[5]).getTime():null,capacity:Number(r[6]),pressQuota:Math.max(0,Number(r[10])||0),seatingLayout:String(r[11]||'')||(/arenberg/i.test(String(r[3]))?'arenberg-jamie-2026-v1':''),open:truth_(r[7])};
 }
 function validateGuest_(r) {
   if(!String(r[0]).trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(r[1]).trim())) throw new Error('Vul een naam en geldig e-mailadres in.');
   if(!Number.isInteger(Number(r[3])) || Number(r[3])<1 || Number(r[3])>20) throw new Error('Max plaatsen moet een geheel getal van 1 tot 20 zijn.');
+  if(typeof EVENT_CONTEXT_CODE_!=='undefined'&&EVENT_ADMIN_CONTEXT_&&EVENT_CONTEXT_CODE_&&r[2]!==EVENT_CONTEXT_CODE_)throw new Error('Gebruik de evenementcode van de actieve voorstelling: '+EVENT_CONTEXT_CODE_);
+  if(typeof EVENT_BOOK_CODE_!=='undefined'&&EVENT_BOOK_CODE_&&r[2]!==EVENT_BOOK_CODE_)throw new Error('Gebruik de evenementcode van dit werkbestand: '+EVENT_BOOK_CODE_);
   event_(r[2]);
 }
 function baseUrl_(cfg) { const url=String(cfg['Publieke URL']||ScriptApp.getService().getUrl()||''); if(!/^https:\/\/[^?#]+$/.test(url)) throw new Error('Stel een publieke HTTPS-URL zonder parameters in.'); return url; }
@@ -78,7 +80,8 @@ function generateLinks_() {
     SpreadsheetApp.getActiveSpreadsheet().toast(n+' persoonlijke links gereed.');
   });
 }
-function findGuest_(token) {
+function findGuest_(token){return typeof findGuestAcrossWorkbooks_==='function'?findGuestAcrossWorkbooks_(token):findGuestInBook_(token);}
+function findGuestInBook_(token) {
   if(typeof token!=='string'|| !/^[a-f0-9-]{72}$/.test(token)) throw new Error('Deze uitnodigingslink is ongeldig. Gebruik de volledige link uit je mail.');
   const rs=rows_('Gasten'),i=rs.findIndex((r,i)=>i>0&&r[4]===token&&truth_(r[12]));
   if(i<1) throw new Error('Deze uitnodiging is niet beschikbaar. Neem contact op met InTeam Producties.');
@@ -105,6 +108,7 @@ function saveReservation(token,payload) {
       const stored=r.slice(); if(/^[=+@\-]/.test(companions)) stored[8]="'"+companions;
       guestSheet_().getRange(g.row,1,1,14).setValues([stored.slice(0,14)]);
     }
+    if(typeof updateWorkbookOverview_==='function')updateWorkbookOverview_();
     return {invitation:view_(r,ev),message:payload.status==='Ja'?'Je reservatie is bevestigd.':'Je afmelding is opgeslagen.'};
   });
 }

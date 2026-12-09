@@ -16,16 +16,18 @@ function requireAdmin_(session) {
   const auth=JSON.parse(saved);if(auth.email!==email||auth.expires<Date.now()) throw new Error('Geen toegang tot deze beheersessie.');
   return email;
 }
-function adminApi(session,action,payload) {
+function adminApi(session,action,payload){requireAdmin_(session);if(payload?.event&&payload?._event&&payload.event!==payload._event)throw new Error('De actie hoort bij een andere voorstelling.');return typeof withEventWorkbook_==='function'?withEventWorkbook_(String(payload?._event||''),()=>adminApiInBook_(session,action,payload)):adminApiInBook_(session,action,payload);}
+function adminApiInBook_(session,action,payload) {
   const email=requireAdmin_(session);payload=payload||{};
   if(action==='seatingGet')return locked_(()=>seatingGet_(payload));
   if(action==='seatingSave')return locked_(()=>seatingSave_(payload,email));
-  if(action==='snapshot') return locked_(()=>{ensureGuestNames_();ensureGuestCategoryColumn_();return snapshot_();});
+  if(action==='snapshot') return locked_(()=>{ensureGuestNames_();ensureGuestCategoryColumn_();if(typeof prepareWorkbookGuests_==='function'){prepareWorkbookGuests_();updateWorkbookOverview_();}return snapshot_();});
   if(action==='preview') {const g=findGuest_(payload.key);return mailOptions_(g.r,false,config_(),payload.type==='herinnering');}
   if(action==='process') {processMailQueue_();return snapshot_();}
   return locked_(()=>{
     let result;
     switch(action) {
+      case 'workbook': result=provisionEventWorkbook_(payload.code);break;
       case 'pressQuota': result=savePressQuota_(payload);break;
       case 'pressSave': result=savePress_(payload);break;
       case 'pressDelete': result=deletePress_(payload.id);break;
@@ -43,13 +45,14 @@ function adminApi(session,action,payload) {
       default:throw new Error('Onbekende beheeractie.');
     }
     book_().getSheetByName('Logboek').appendRow([new Date(),email,action,JSON.stringify(result)]);
+    if(typeof updateWorkbookOverview_==='function')updateWorkbookOverview_();
     return {result,snapshot:snapshot_()};
   });
 }
 function snapshot_() {
   const cfg=config_(),mailer=mailStatus_(),rs=rows_('Gasten').slice(1).filter(r=>r[0]||r[1]);
   const guests=rs.map(r=>({...guestNames_(r),category:String(r[16]||''),email:String(r[1]),event:String(r[2]),max:Number(r[3]),key:String(r[4]),link:String(r[5]),status:String(r[6]),count:Number(r[7])||0,companions:String(r[8]),updated:r[9]?String(r[9]):'',invited:r[10]?String(r[10]):'',confirmation:String(r[11]),active:truth_(r[12]),delivery:String(r[13])}));
-  const events=rows_('Evenementen').slice(1).filter(r=>r[0]).map(r=>event_(r[0]));
+  const events=rows_('Evenementen').slice(1).filter(r=>r[0]).map(r=>({...event_(r[0]),workbookUrl:typeof eventWorkbookUrl_==='function'?eventWorkbookUrl_(r[0]):'',hasWorkbook:!!r[12]}));
   const queue=rows_('Mailwachtrij').slice(1).filter(r=>r[0]).map(r=>({id:r[0],type:r[1],key:r[2],status:r[3],created:String(r[4]),sent:r[5]?String(r[5]):'',error:String(r[6]||'')}));
   return {categories:guestCategories_(),guests,press:pressEntries_(),events,queue,settings:{url:String(cfg['Publieke URL']||''),name:String(cfg.Afzendernaam||''),replyTo:String(cfg.Antwoordadres||''),sending:truth_(cfg['Verzenden actief'])},quota:mailer.remaining,mailer};
 }
@@ -130,21 +133,29 @@ function saveEvent_(p) {
   if(deadline&&!Number.isFinite(deadline.getTime()))throw new Error('Ongeldige antwoorddeadline.');
   const pressQuota=p.pressQuota===undefined?(i>0?Number(rs[i][10])||0:0):Number(p.pressQuota);
   if(!Number.isSafeInteger(pressQuota)||pressQuota<0)throw new Error('Kies een positief geheel persquotum of 0.');
-  const used=rows_('Gasten').slice(1).reduce((n,r)=>n+(r[2]===code&&r[6]==='Ja'?Number(r[7])||0:0),0)+Math.max(pressQuota,pressContactSeats_(code));
+  const countUsed=()=>rows_('Gasten').slice(1).reduce((n,r)=>n+(r[2]===code&&r[6]==='Ja'?Number(r[7])||0:0),0)+Math.max(pressQuota,pressContactSeats_(code));
+  const used=i>0&&typeof withEventWorkbook_==='function'?withEventWorkbook_(code,countUsed):countUsed();
   if(capacity>0&&capacity<used)throw new Error('Capaciteit kan niet onder het reeds bevestigde aantal liggen.');
+  const previous=i>0?(String(rs[i][11]||'')||(/arenberg/i.test(String(rs[i][3]))?'arenberg-jamie-2026-v1':'')):'';
+  const seatingLayout=p.seatingLayout===undefined?previous:String(p.seatingLayout||'');
+  if(seatingLayout&&!['arenberg-jamie-2026-v1','fakkel-rood-v1','fakkel-zwart-v1'].includes(seatingLayout))throw new Error('Kies een beschikbaar zaalplan.');
+  if(i>0&&previous!==seatingLayout){const readPlacement=()=>{const sheet=book_().getSheetByName('Plaatsing');return sheet?sheet.getDataRange().getValues().slice(1).find(r=>r[0]===code):null;},stored=typeof withEventWorkbook_==='function'?withEventWorkbook_(code,readPlacement):readPlacement();if(stored){let state;try{state=JSON.parse(stored.slice(1,5).join(''));}catch(e){throw new Error('Controleer eerst de opgeslagen plaatsing.');}if(Object.keys(state.seats||{}).length)throw new Error('Verwijder eerst alle toewijzingen en premièreblokkeringen voordat je van zaalplan wisselt.');}}
   const row=[code,textCell_(p.name),textCell_(p.date),textCell_(p.venue),textCell_(p.address||''),deadline,capacity,p.open===true,textCell_(p.title)];
-  const sheet=book_().getSheetByName('Evenementen');
+  const sheet=(typeof centralBook_==='function'?centralBook_():book_()).getSheetByName('Evenementen');
   if(i<1)appendRows_(sheet,[row.concat(JSON.stringify(createMailEngine_().normalize({})))],10);
   else sheet.getRange(i+1,1,1,9).setValues([row]);
   sheet.getRange(1,11).setValue('Persquotum');sheet.getRange(i<1?sheet.getLastRow():i+1,11).setValue(pressQuota);
+  sheet.getRange(1,12).setValue('Zaalplan');sheet.getRange(i<1?sheet.getLastRow():i+1,12).setValue(seatingLayout);
+  if(typeof syncEventRow_==='function'){syncEventRow_(code);if(p.create===true)provisionEventWorkbook_(code);}
   return {saved:true,code};
 }
 function saveMailDesign_(p) {
   const rs=rows_('Evenementen'),i=rs.findIndex((r,i)=>i>0&&r[0]===p.code);if(i<1)throw new Error('Voorstelling niet gevonden.');
   const design=createMailEngine_().normalize(p.design),raw=JSON.stringify(design);if(raw.length>45000)throw new Error('De gezamenlijke mailteksten zijn te lang. Gebruik maximaal 45.000 tekens.');
-  book_().getSheetByName('Evenementen').getRange(i+1,10).setValue(raw);return {saved:true};
+  (typeof centralBook_==='function'?centralBook_():book_()).getSheetByName('Evenementen').getRange(i+1,10).setValue(raw);if(typeof syncEventRow_==='function')syncEventRow_(p.code);return {saved:true};
 }
-function processMailQueue_() {
+function processMailQueue_(){if(typeof processAllWorkbooks_==='function')return processAllWorkbooks_();return processCurrentMailQueue_();}
+function processCurrentMailQueue_() {
   // Always run the trigger in the designated InTeam sender account.
   assertSender_();
   sendConfirmations_();
@@ -210,8 +221,8 @@ function savePressQuota_(p) {
   if(!Number.isSafeInteger(quota)||quota<0)throw new Error('Kies een positief geheel persquotum of 0.');
   const used=rows_('Gasten').slice(1).filter(r=>r[2]===ev.code&&r[6]==='Ja').reduce((n,r)=>n+(Number(r[7])||0),0)+Math.max(quota,pressContactSeats_(ev.code));
   if(ev.capacity>0&&used>ev.capacity)throw new Error('Het persquotum past niet binnen de capaciteit.');
-  const sheet=book_().getSheetByName('Evenementen'),i=rows_('Evenementen').findIndex((r,i)=>i>0&&r[0]===ev.code);
-  sheet.getRange(1,11).setValue('Persquotum');sheet.getRange(i+1,11).setValue(quota);
+  const sheet=(typeof centralBook_==='function'?centralBook_():book_()).getSheetByName('Evenementen'),i=rows_('Evenementen').findIndex((r,i)=>i>0&&r[0]===ev.code);
+  sheet.getRange(1,11).setValue('Persquotum');sheet.getRange(i+1,11).setValue(quota);if(typeof syncEventRow_==='function')syncEventRow_(ev.code);
   return {saved:true};
 }
 function savePress_(p) {
