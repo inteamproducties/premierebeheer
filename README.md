@@ -108,3 +108,6 @@ De kolomkoppen gebruiken compacte sorteerpijlen. Categorie- en antwoordfilters k
 
 
 De gastenlijst verbergt de kolom Première: de actieve voorstelling staat bovenaan.
+
+
+De gastkolom gebruikt 22% van de tabelbreedte; lange namen en opmerkingen lopen door op een nieuwe regel.
