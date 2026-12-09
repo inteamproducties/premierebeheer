@@ -226,6 +226,7 @@ function guestDesignPreview(ev,design){
  el('welcomeText').textContent=mailEngine.expand(d.welcome,{naam:'Jan',voornaam:'Jan',achternaam:'Voorbeeld',volledigenaam:'Jan Voorbeeld',voorstelling:title,datum:ev.date,locatie:ev.venue,maxplaatsen:2});
  el('showImage').hidden=!d.imageUrl;if(d.imageUrl){el('showImage').src=d.imageUrl;el('showImage').alt=title;el('showImage').referrerPolicy='no-referrer';}
  if(ev.deadline){el('deadlineLine').hidden=false;el('eventDeadline').textContent=new Intl.DateTimeFormat('nl-BE',{dateStyle:'long',timeZone:'Europe/Brussels'}).format(new Date(ev.deadline));}
+ el('count').innerHTML='<option value="">Kies het aantal personen</option><option value="1">1 persoon</option><option value="2">2 personen</option>';el('count').disabled=false;const previewStyle=doc.createElement('style');previewStyle.textContent='form:has(input[value="Ja"]:checked) #details{display:block!important}#companionField{display:none}';doc.head.append(previewStyle);
  el('submit').disabled=true;el('submit').textContent='Voorbeeld · geen reservatie opslaan';doc.querySelectorAll('a').forEach(a=>a.removeAttribute('href'));
  return '<!doctype html>'+doc.documentElement.outerHTML;
 }
