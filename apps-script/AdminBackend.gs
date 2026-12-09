@@ -18,6 +18,8 @@ function requireAdmin_(session) {
 }
 function adminApi(session,action,payload) {
   const email=requireAdmin_(session);payload=payload||{};
+  if(action==='seatingGet')return locked_(()=>seatingGet_(payload));
+  if(action==='seatingSave')return locked_(()=>seatingSave_(payload,email));
   if(action==='snapshot') return locked_(()=>{ensureGuestNames_();ensureGuestCategoryColumn_();return snapshot_();});
   if(action==='preview') {const g=findGuest_(payload.key);return mailOptions_(g.r,false,config_(),payload.type==='herinnering');}
   if(action==='process') {processMailQueue_();return snapshot_();}

@@ -4,6 +4,7 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 source = (root / 'apps-script/Admin.html').read_text()
 engine = (root / 'apps-script/MailTemplate.gs').read_text()
+source = source.replace('<?!= createSeatingEngine_.toString() ?>', (root / 'apps-script/SeatingEngine.gs').read_text())
 source = source.replace('<?!= createMailEngine_().render ? createMailEngine_.toString() : "" ?>', engine)
 (root / 'beheer-demo.html').write_text(source.replace("let ADMIN_SESSION='<?= session ?>';", "let ADMIN_SESSION='';").replace('https://inteamproducties.github.io/premierebeheer/assets/', 'assets/'))
 source = source.replace("let ADMIN_SESSION='<?= session ?>';", "let ADMIN_SESSION='';")
