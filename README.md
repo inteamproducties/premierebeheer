@@ -105,3 +105,6 @@ Zoeken, sorteren en categorie- en antwoordfilters staan in de kolomkoppen van de
 
 
 De kolomkoppen gebruiken compacte sorteerpijlen. Categorie- en antwoordfilters klappen alleen op verzoek open.
+
+
+De gastenlijst verbergt de kolom Première: de actieve voorstelling staat bovenaan.
