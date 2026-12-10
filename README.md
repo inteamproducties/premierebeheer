@@ -154,3 +154,10 @@ Op mobiel staat het voorbeeld onder de editor; de drie onderdelen blijven met he
 De opslagbalk vult de bovenkant van het mailformulier; status en opslaanknop volgen de veldmarges. Gecontroleerd op 897 px en 390 px, met gelijke linker- en rechteruitlijning.
 
 De opslagbalk blijft tijdens het scrollen vaststaan met behoud van dezelfde veldmarges.
+
+
+### Persoonlijke uitnodiging en laden
+
+De uitnodigingspagina gebruikt één samenhangend vlak met het echte productiebeeld, de persoonlijke aanspreking, praktische informatie en het antwoordformulier. Kleuren en tekst komen uit de voorstellingsinstellingen. Ontwerpverfijning met [Unslop van Damir Sokolovsky](https://github.com/heydamir/unslop), CC BY 4.0; de hiërarchie voor evenementgegevens volgt [Event RSVP Card op 21st.dev](https://21st.dev/@cnippet-dev/components/v-card-19).
+
+Apps Script levert de gevalideerde eigen uitnodiging meteen mee bij doGet; de extra getLocation/getInvitation-ronde vervalt. De JSON wordt voor inline gebruik geescaped. De buitenpagina toont onmiddellijk een laadmelding en verbergt die pas na een bericht met de juiste oorsprong en een willekeurige nonce. Alleen hoogte en achtergrond worden doorgegeven, geen gastgegevens. ResizeObserver houdt het frame passend; persoonlijke gegevens worden niet in browseropslag of een gedeelde cache bewaard. Bij een lange wachttijd verschijnt een herlaadknop. Bestaande links blijven geldig. Bevestigen vereist nog steeds een expliciet aantal personen. 116 Node-tests slagen, inclusief bootstrap-escaping en oorsprong/noncecontrole; ja/nee en wijzigen zijn alleen in de demo getest. Apps Script-versie 39 gepubliceerd onder dezelfde URL.

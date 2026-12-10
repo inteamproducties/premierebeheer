@@ -5,6 +5,8 @@ import json
 root = Path(__file__).resolve().parents[1]
 (root / 'assets/seating-engine.js').write_text((root / 'apps-script/SeatingEngine.gs').read_text())
 source = (root / 'apps-script/Admin.html').read_text()
+invite_source = (root / 'apps-script/Index.html').read_text()
+(root / 'demo.html').write_text(invite_source.replace("<?!= typeof bootstrapJson === 'string' ? bootstrapJson : 'null' ?>", 'null'))
 guest_template = (root / 'apps-script/Index.html').read_text().split('<script>')[0] + '</body></html>'
 source = source.replace("<?!= JSON.stringify(HtmlService.createHtmlOutputFromFile('Index').getContent().split('<script>')[0]+'</body></html>') ?>", json.dumps(guest_template, ensure_ascii=False))
 engine = (root / 'apps-script/MailTemplate.gs').read_text()

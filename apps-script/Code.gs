@@ -174,7 +174,7 @@ function doGet(e) {
     const t=HtmlService.createTemplateFromFile('Admin');t.session='';
     return t.evaluate().setTitle('Jamie · Beheer aanmelden').addMetaTag('viewport','width=device-width, initial-scale=1');
   }
-  const t=HtmlService.createTemplateFromFile('Index');
+  const t=HtmlService.createTemplateFromFile('Index');t.bootstrapJson=invitationBootstrapJson_(e&&e.parameter||{});
   return t.evaluate().setTitle('Jouw première · InTeam Producties').addMetaTag('viewport','width=device-width, initial-scale=1').setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 // Resolve the physical order by headers; never store column positions in guest data.
@@ -215,4 +215,12 @@ function guestSheet_() {
       };return range;
     }
   };
+}
+
+// Resolve the guest once during the page request, without a second browser RPC.
+function invitationBootstrapJson_(params){
+ const token=String(params.uitnodiging||'');if(!token)return 'null';
+ const nonce=/^[a-f0-9]{32}$/.test(params.frameNonce||'')?params.frameNonce:'';let payload;
+ try{payload={token,nonce,invitation:getInvitation(token)};}catch(e){payload={nonce,error:String(e.message||'Je uitnodiging kan niet worden opgehaald.')};}
+ return JSON.stringify(payload).replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');
 }

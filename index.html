@@ -1,10 +1,31 @@
-<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>InTeam · Première</title><style>html,body{margin:0;background:#142e36;color:white;font:17px Arial,sans-serif}iframe{display:block;width:100%;height:1600px;border:0}p{padding:24px}a{color:#f2ce9b}</style></head><body><p id="message">De live uitnodigingspagina wordt nog gekoppeld.<br><br><a href="demo.html?demo=1">Bekijk de persoonlijke uitnodiging</a><br><br><a href="beheer-demo.html">Probeer het gastenbeheer</a><br><br>Beide voorbeelden gebruiken fictieve gegevens en versturen geen mails.</p><script src="config.js?v=20261207-inteam"></script><script>
-const token=new URLSearchParams(location.search).get('uitnodiging');
+<!doctype html>
+<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>Jouw première · InTeam Producties</title><link rel="preconnect" href="https://script.google.com"><link rel="preconnect" href="https://script.googleusercontent.com"><style>
+*{box-sizing:border-box}html,body{margin:0;background:#0b0d14;color:#eef0f5;font:16px/1.6 Arial,sans-serif}#inviteFrame{display:block;width:100%;height:100vh;border:0;opacity:0}body[data-ready] #inviteFrame{opacity:1}#inviteLoading{position:absolute;inset:0;min-height:100vh;display:grid;place-items:center;padding:24px}#inviteLoading[hidden]{display:none}.load-copy{width:min(420px,100%);border-top:1px solid #ffffff24;padding-top:24px}.load-copy img{width:60px;height:60px;object-fit:contain;display:block;margin-bottom:24px}.load-copy h1{font-size:26px;line-height:1.2;font-weight:500;margin:0 0 16px}.load-copy p{color:#bfc5d0;margin:0 0 16px}.load-copy button{font:inherit;padding:10px 16px;min-height:44px;background:transparent;color:inherit;border:1px solid #ffffff35;border-radius:8px;cursor:pointer}.load-copy a{color:inherit;text-underline-offset:3px}:focus-visible{outline:2px solid #efb9da;outline-offset:3px}
+</style></head><body><section id="inviteLoading" aria-label="Uitnodiging laden"><div class="load-copy"><img src="assets/inteam-logo-neg.png" width="60" height="60" alt="InTeam Producties"><h1 id="loadingTitle">Je persoonlijke uitnodiging</h1><p id="loadingStatus" role="status">We halen je uitnodiging op.</p><button id="retryInvite" type="button" hidden>Opnieuw laden</button><noscript><p>Schakel JavaScript in om je uitnodiging te openen en je aanwezigheid te bevestigen.</p></noscript></div></section><script src="config.js?v=20261207-inteam"></script><script>
+'use strict';
+const token=new URLSearchParams(location.search).get('uitnodiging'),status=document.getElementById('loadingStatus'),retry=document.getElementById('retryInvite');
+retry.onclick=()=>location.reload();
+function loadingError(message){status.textContent=message;retry.hidden=false;}
 if(!token)location.replace(new URL('beheer.html',location.href).href);
-if(window.JAMIE_CONFIG?.appsScriptUrl && token && /^[a-f0-9-]{72}$/.test(token)){
- const url=new URL(window.JAMIE_CONFIG.appsScriptUrl);
- if(url.origin==='https://script.google.com'&&/^\/macros\/s\/[^/]+\/exec$/.test(url.pathname)){
- url.searchParams.set('uitnodiging',token);const frame=document.createElement('iframe');frame.title='Jouw persoonlijke première-uitnodiging';frame.referrerPolicy='no-referrer';frame.src=url.href;document.getElementById('message').replaceWith(frame);
- }
+else if(!/^[a-f0-9-]{72}$/.test(token))loadingError('Deze uitnodigingslink is ongeldig. Open de volledige persoonlijke link uit je mail.');
+else{
+ try{
+ const url=new URL(window.JAMIE_CONFIG?.appsScriptUrl||'');
+ if(url.origin!=='https://script.google.com'||!/^\/macros\/s\/[^/]+\/exec$/.test(url.pathname))throw new Error('De uitnodigingspagina is tijdelijk niet bereikbaar. Probeer het later opnieuw.');
+ const nonce=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+ url.searchParams.set('uitnodiging',token);url.searchParams.set('frameNonce',nonce);
+ const frame=document.createElement('iframe');frame.id='inviteFrame';frame.title='Jouw persoonlijke première-uitnodiging';frame.referrerPolicy='no-referrer';frame.setAttribute('aria-hidden','true');frame.inert=true;
+ let ready=false,lastHeight=0;
+ const slow=setTimeout(()=>{if(!ready)status.textContent='Het ophalen duurt wat langer. Je hoeft je antwoord nog niet opnieuw in te vullen.';},12000);
+ const timeout=setTimeout(()=>{if(!ready)loadingError('Je uitnodiging is nog niet geladen. Probeer de pagina opnieuw te laden.');},35000);
+ window.addEventListener('message',e=>{
+  const m=e.data;if(!/^https:\/\/[a-z0-9.-]+\.googleusercontent\.com$/.test(e.origin)&&e.origin!=='https://script.google.com')return;
+  if(!m||m.type!=='inteam-invitation:ready'||m.nonce!==nonce||!Number.isFinite(m.height)||m.height<100||m.height>15000)return;
+  const height=Math.max(360,Math.ceil(m.height));if(height!==lastHeight){frame.style.height=height+'px';lastHeight=height;}
+  if(/^#[a-f0-9]{6}$/i.test(m.background||'')){document.documentElement.style.background=m.background;document.body.style.background=m.background;}
+  if(!ready){ready=true;clearTimeout(slow);clearTimeout(timeout);document.getElementById('inviteLoading').hidden=true;document.body.dataset.ready='true';frame.removeAttribute('aria-hidden');frame.inert=false;}
+ });
+ frame.src=url.href;document.body.append(frame);
+ }catch(err){loadingError(err.message||'Je uitnodiging kan niet worden geopend. Probeer opnieuw.');}
 }
 </script></body></html>
