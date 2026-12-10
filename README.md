@@ -152,3 +152,5 @@ Mailopmaak groepeert velden in Tekst, Praktische info en Vormgeving. De blokken 
 Op mobiel staat het voorbeeld onder de editor; de drie onderdelen blijven met het toetsenbord bedienbaar.
 
 De opslagbalk vult de bovenkant van het mailformulier; status en opslaanknop volgen de veldmarges. Gecontroleerd op 897 px en 390 px, met gelijke linker- en rechteruitlijning.
+
+De opslagbalk blijft tijdens het scrollen vaststaan met behoud van dezelfde veldmarges.
