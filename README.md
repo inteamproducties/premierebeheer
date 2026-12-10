@@ -150,3 +150,5 @@ Het zoeken gebruikt een vast lijnicoon; de actieve beheertab heeft een rustige o
 Mailopmaak groepeert velden in Tekst, Praktische info en Vormgeving. De blokken klappen onafhankelijk open en dicht; ingevoerde waarden blijven behouden. De opslaanknop en wijzigingsstatus blijven bovenaan bereikbaar tijdens het scrollen, ook op mobiel. Een blok met een ongeldig verplicht veld opent bij opslaan automatisch. Het live voorbeeld blijft op desktop naast de editor staan. Getest met uitsluitend fictieve gegevens; er worden bij publiceren geen ontwerpen opgeslagen of mails verstuurd.
 
 Op mobiel staat het voorbeeld onder de editor; de drie onderdelen blijven met het toetsenbord bedienbaar.
+
+De opslagbalk vult de bovenkant van het mailformulier; status en opslaanknop volgen de veldmarges. Gecontroleerd op 897 px en 390 px, met gelijke linker- en rechteruitlijning.
