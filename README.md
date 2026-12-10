@@ -143,3 +143,8 @@ De zoekwerkbalk toont het aantal zichtbare gasten en maakt ook geselecteerde gas
 Compactere kop en cijferkaarten, vaste afstanden, tabulaire cijfers, een herkenbare selectie en toetsenbordfocus. InTeam-logo, donkere kleuren, glaseffect en de kleuren van de voorstellingen blijven behouden. Toegepast met [Unslop van Damir Sokolovsky (@heydamir)](https://github.com/heydamir/unslop), CC BY 4.0. Controle op desktop en mobiel (390 px); alle 112 Node-tests slagen. Deze wijziging verandert geen gasten, plaatsingen of verzending.
 
 Het zoeken gebruikt een vast lijnicoon; de actieve beheertab heeft een rustige onderstreping.
+
+
+### Inklapbare mail-editor
+
+Mailopmaak groepeert velden in Tekst, Praktische info en Vormgeving. De blokken klappen onafhankelijk open en dicht; ingevoerde waarden blijven behouden. De opslaanknop en wijzigingsstatus blijven bovenaan bereikbaar tijdens het scrollen, ook op mobiel. Een blok met een ongeldig verplicht veld opent bij opslaan automatisch. Het live voorbeeld blijft op desktop naast de editor staan. Getest met uitsluitend fictieve gegevens; er worden bij publiceren geen ontwerpen opgeslagen of mails verstuurd.
