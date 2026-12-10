@@ -136,3 +136,8 @@ Het live webvoorbeeld toont dezelfde veilige tekstvormgeving binnen het oorspron
 De werkbalk groepeert zoeken en lijstbeheer; bulkacties verschijnen bij een selectie, met een knop om die te wissen. Op mobiel verschijnen gasten als kaarten met dezelfde sorteer- en filtermogelijkheden. Structuur en selectiebediening zijn aangepast uit [Data Table Toolbar op 21st.dev](https://21st.dev/@skovhm/components/data-table-toolbar), met de bestaande InTeam-vormgeving en zonder extra framework. Gecontroleerd in de browser op desktop en op 390 px, en met 112 geslaagde Node-tests.
 
 De zoekwerkbalk toont het aantal zichtbare gasten en maakt ook geselecteerde gasten buiten de huidige zoekresultaten herkenbaar.
+
+
+### Verfijning van het beheer
+
+Compactere kop en cijferkaarten, vaste afstanden, tabulaire cijfers, een herkenbare selectie en toetsenbordfocus. InTeam-logo, donkere kleuren, glaseffect en de kleuren van de voorstellingen blijven behouden. Toegepast met [Unslop van Damir Sokolovsky (@heydamir)](https://github.com/heydamir/unslop), CC BY 4.0. Controle op desktop en mobiel (390 px); alle 112 Node-tests slagen. Deze wijziging verandert geen gasten, plaatsingen of verzending.
