@@ -129,3 +129,8 @@ Mailtekst, voetregel en welkomsttekst gebruiken een visuele editor met vet, curs
 
 
 Het live webvoorbeeld toont dezelfde veilige tekstvormgeving binnen het oorspronkelijke tekstvak.
+
+
+### Gastenlijst op desktop en mobiel
+
+De werkbalk groepeert zoeken en lijstbeheer; bulkacties verschijnen bij een selectie, met een knop om die te wissen. Op mobiel verschijnen gasten als kaarten met dezelfde sorteer- en filtermogelijkheden. Structuur en selectiebediening zijn aangepast uit [Data Table Toolbar op 21st.dev](https://21st.dev/@skovhm/components/data-table-toolbar), met de bestaande InTeam-vormgeving en zonder extra framework. Gecontroleerd in de browser op desktop en op 390 px, en met 112 geslaagde Node-tests.
