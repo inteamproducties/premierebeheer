@@ -167,3 +167,7 @@ Apps Script levert de gevalideerde eigen uitnodiging meteen mee bij doGet; de ex
 De Jamie-uitnodiging volgt jamiethemusical.be met de officiële achtergrond, het portret, het showlogo en Bebas Neue. De persoonlijke tekst, praktische gegevens en RSVP blijven afzonderlijk leesbaar op desktop en mobiel. Andere producties en aangepaste afbeeldingen behouden hun eigen afbeelding en showkleuren.
 
 De buitenpagina toont onmiddellijk laadfeedback. Gastgegevens komen mee met het eerste serververzoek, zonder extra getInvitation-aanvraag vanuit de browser. Een per verzoek willekeurige nonce en controle van de Google-origin beveiligen het bericht dat de pagina zichtbaar maakt en de iframehoogte aanpast. Er worden geen gastgegevens gecachet. De server draait op versie 40; 116 Node-tests slagen. Geen mails verstuurd of gastantwoorden gewijzigd tijdens deze publicatie.
+
+
+### Uitnodiging: praktische gegevens en compacte compositie
+De kop toont alleen het InTeam-logo. De Jamie-visual heeft minder lege bovenruimte en een groter showlogo. Het infoblok bevat de voorstellingstitel, datum, adres, foyeropening, ticketafhaaltijd, aanvang en verwacht einde inclusief twintig minuten pauze uit de showinstellingen. Bij Arenberg staat ook de link naar bereikbaarheid en parkeren. Het personenkeuzeveld blijft leeg en verplicht, met het pijltje 18 pixels van de rechterrand. Demo en beheervoorbeeld gebruiken hetzelfde ontwerp. Deze publicatie verstuurt geen mails.
