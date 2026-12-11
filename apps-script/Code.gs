@@ -91,7 +91,7 @@ function findGuestInBook_(token) {
   if(i<1) throw new Error('Deze uitnodiging is niet beschikbaar. Neem contact op met InTeam Producties.');
   return {r:rs[i],row:i+1,all:rs};
 }
-function view_(r,ev) { const guestEvent={...ev,design:{background:ev.design.background,accent:ev.design.accent,textColor:ev.design.textColor,imageUrl:ev.design.imageUrl,welcome:ev.design.welcome}};const names=guestNames_(r);return {name:names.firstName,firstName:names.firstName,lastName:names.lastName,fullName:names.name,max:Number(r[3]),status:String(r[6]||''),count:Number(r[7]||1),companions:String(r[8]||''),event:guestEvent,closed:!ev.open||(ev.deadline!==null&&(!Number.isFinite(ev.deadline)||Date.now()>ev.deadline))}; }
+function view_(r,ev) { const timing=createMailEngine_().timing(ev.design);const guestEvent={...ev,practical:{foyer:ev.design.foyerTime||'',tickets:ev.design.ticketDeadlineTime||'',start:timing.aanvang||'',end:timing.einduur||'',pause:20},design:{background:ev.design.background,accent:ev.design.accent,textColor:ev.design.textColor,imageUrl:ev.design.imageUrl,welcome:ev.design.welcome}};const names=guestNames_(r);return {name:names.firstName,firstName:names.firstName,lastName:names.lastName,fullName:names.name,max:Number(r[3]),status:String(r[6]||''),count:Number(r[7]||1),companions:String(r[8]||''),event:guestEvent,closed:!ev.open||(ev.deadline!==null&&(!Number.isFinite(ev.deadline)||Date.now()>ev.deadline))}; }
 function getInvitation(token) { const g=findGuest_(token); return view_(g.r,event_(g.r[2])); }
 function saveReservation(token,payload) {
   return locked_(()=>{
