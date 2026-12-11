@@ -91,7 +91,9 @@ function findGuestInBook_(token) {
   if(i<1) throw new Error('Deze uitnodiging is niet beschikbaar. Neem contact op met InTeam Producties.');
   return {r:rs[i],row:i+1,all:rs};
 }
-function view_(r,ev) { const timing=createMailEngine_().timing(ev.design);const guestEvent={...ev,practical:{foyer:ev.design.foyerTime||'',tickets:ev.design.ticketDeadlineTime||'',start:timing.aanvang||'',end:timing.einduur||'',pause:20},design:{background:ev.design.background,accent:ev.design.accent,textColor:ev.design.textColor,imageUrl:ev.design.imageUrl,welcome:ev.design.welcome}};const names=guestNames_(r);return {name:names.firstName,firstName:names.firstName,lastName:names.lastName,fullName:names.name,max:Number(r[3]),status:String(r[6]||''),count:Number(r[7]||1),companions:String(r[8]||''),event:guestEvent,closed:!ev.open||(ev.deadline!==null&&(!Number.isFinite(ev.deadline)||Date.now()>ev.deadline))}; }
+function invitationEvent_(r,ev,now) {const w=ev.design.workflow||{},start=Date.parse(w.reserveStart),end=Date.parse(w.reserveDeadline),sent=r[10] instanceof Date?r[10].getTime():NaN;now=now===undefined?Date.now():now;const second=Number.isFinite(start)&&Number.isFinite(end)&&now>=start&&(!Number.isFinite(sent)||sent>=start);return second?{...ev,deadline:end}:ev;}
+function invitationDeadlineText_(deadline){return deadline===null?'':new Intl.DateTimeFormat('nl-BE',{timeZone:'Europe/Brussels',weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date(deadline))+' om '+new Intl.DateTimeFormat('nl-BE',{timeZone:'Europe/Brussels',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(deadline))+' uur';}
+function view_(r,ev) { ev=invitationEvent_(r,ev);const timing=createMailEngine_().timing(ev.design);const guestEvent={...ev,practical:{foyer:ev.design.foyerTime||'',tickets:ev.design.ticketDeadlineTime||'',start:timing.aanvang||'',end:timing.einduur||'',pause:20},design:{background:ev.design.background,accent:ev.design.accent,textColor:ev.design.textColor,imageUrl:ev.design.imageUrl,welcome:ev.design.welcome}};const names=guestNames_(r);return {name:names.firstName,firstName:names.firstName,lastName:names.lastName,fullName:names.name,max:Number(r[3]),status:String(r[6]||''),count:Number(r[7]||1),companions:String(r[8]||''),event:guestEvent,closed:!ev.open||(ev.deadline!==null&&(!Number.isFinite(ev.deadline)||Date.now()>ev.deadline))}; }
 function getInvitation(token) { const g=findGuest_(token); return view_(g.r,event_(g.r[2])); }
 function saveReservation(token,payload) {
   return locked_(()=>{
@@ -117,9 +119,9 @@ function saveReservation(token,payload) {
   });
 }
 function esc_(v) { return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-function mailOptions_(r,confirmation,cfg,reminder) {
-  const ev=event_(r[2]),type=confirmation?(r[6]==='Ja'?'bevestiging':'afmelding'):(reminder?'herinnering':'uitnodiging');
-  const names=guestNames_(r),vars={naam:names.firstName,voornaam:names.firstName,achternaam:names.lastName,volledigenaam:names.name,voorstelling:ev.title,premiere:ev.name,datum:ev.date,locatie:ev.venue,adres:ev.address,aantal:r[7],maxplaatsen:r[3],link:r[5]};
+function mailOptions_(r,confirmation,cfg,reminder,explicitType) {
+  const ev=invitationEvent_(r,event_(r[2])),type=explicitType|| (confirmation?(r[6]==='Ja'?'bevestiging':'afmelding'):(reminder?'herinnering':'uitnodiging'));
+  const names=guestNames_(r),vars={naam:names.firstName,voornaam:names.firstName,achternaam:names.lastName,volledigenaam:names.name,voorstelling:ev.title,premiere:ev.name,datum:ev.date,locatie:ev.venue,adres:ev.address,aantal:r[7],maxplaatsen:r[3],antwoorddeadline:invitationDeadlineText_(ev.deadline),link:r[5]};
   const rendered=createMailEngine_().render(ev.design,type,vars);
   return Object.assign(rendered,{to:String(r[1]).trim(),name:String(cfg.Afzendernaam||'InTeam Producties'),from:'premiere@inteam-producties.be',replyTo:'premiere@inteam-producties.be'});
 }
@@ -141,8 +143,8 @@ function mailStatus_() {
   catch(e){return {ready:false,remaining:0,sender:'premiere@inteam-producties.be',message:'Verzendservice niet bereikbaar of nog niet gekoppeld.'};}
 }
 function mailQuota_() {const s=mailStatus_();if(!s.ready)throw new Error(s.message);return s.remaining;}
-function mail_(r,confirmation,cfg,reminder,jobId) {
-  const options=mailOptions_(r,confirmation,cfg,reminder);
+function mail_(r,confirmation,cfg,reminder,jobId,explicitType) {
+  const options=mailOptions_(r,confirmation,cfg,reminder,explicitType);
   const digest=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,String(r[4])+'|'+String(r[9])+'|'+(confirmation?'bevestiging':'uitnodiging')).map(x=>('0'+((x+256)%256).toString(16)).slice(-2)).join('');
   const result=relayRequest_('POST','/send',{id:jobId||digest,to:options.to,name:options.name,subject:options.subject,body:options.body,htmlBody:options.htmlBody});
   if(result.accepted!==true) throw new Error('Geen verzendbevestiging ontvangen. Controleer de mailstatus.');
