@@ -22,7 +22,7 @@ function adminApiInBook_(session,action,payload) {
   if(action==='seatingGet')return locked_(()=>seatingGet_(payload));
   if(action==='seatingSave')return locked_(()=>seatingSave_(payload,email));
   if(action==='snapshot') return locked_(()=>{ensureGuestNames_();ensureGuestCategoryColumn_();ensureGuestPreparationColumns_();if(typeof prepareWorkbookGuests_==='function'){prepareWorkbookGuests_();updateWorkbookOverview_();}return snapshot_();});
-  if(action==='preview') {const g=findGuest_(payload.key);return mailOptions_(g.r,false,config_(),payload.type==='herinnering');}
+  if(action==='preview') {const g=findGuest_(payload.key);return mailOptions_(g.r,false,config_(),payload.type==='herinnering',payload.type==='praktisch'?'praktisch':undefined);}
   if(action==='process') {processMailQueue_();return snapshot_();}
   return locked_(()=>{
     let result;
@@ -92,14 +92,13 @@ function importGuests_(text) {
   return addGuests_(parsed.map(r=>{if(r.length===4)return {name:r[0],email:r[1],event:r[2],max:r[3]};if(r.length<5||r.length>8) throw new Error('Gebruik vijf kolommen, eventueel gevolgd door Categorie.');return {firstName:r[0],lastName:r[1],email:r[2],event:r[3],max:r[4],category:r[5]||'',listStatus:r[6]||'Genodigde',notes:r[7]||'',allowIncomplete:true};}));
 }
 function queueGuests_(keys,type) {
-  if(!['uitnodiging','herinnering'].includes(type)) throw new Error('Onbekend mailtype.');
+  if(!['uitnodiging','herinnering','praktisch'].includes(type)) throw new Error('Onbekend mailtype.');
   if(!Array.isArray(keys)||keys.length<1||keys.length>500) throw new Error('Selecteer 1 tot 500 gasten.');
   const jobs=rows_('Mailwachtrij').slice(1),prepared=[],skipped=[];const now=new Date();
   for(const key of [...new Set(keys)]) {
     try {
       const g=findGuest_(key),r=g.r,ev=event_(r[2]);validateGuest_(r);
-      if(view_(r,ev).closed) throw new Error('Reservaties gesloten');
-      if(r[6]) throw new Error('Gast heeft al geantwoord');
+      if(type==='praktisch'){if(r[6]!=='Ja')throw new Error('Praktische info is alleen voor bevestigde aanwezigen');if(jobs.some(j=>j[2]===key&&j[1]===type&&j[3]==='Verstuurd'))throw new Error('Praktische info is al verstuurd');}else{if(view_(r,ev).closed)throw new Error('Reservaties gesloten');if(r[6])throw new Error('Gast heeft al geantwoord');}
       if(type==='uitnodiging'&&r[10]) throw new Error('Uitnodiging al verstuurd of in behandeling');
       if(type==='herinnering'&&!(r[10] instanceof Date)) throw new Error('Nog geen bevestigde uitnodigingsverzending');
       if(jobs.some(j=>j[2]===key&&['Wachtend','In behandeling'].includes(j[3]))) throw new Error('Er staat al een mail klaar');
@@ -159,7 +158,7 @@ function saveMailDesign_(p) {
   const design=createMailEngine_().normalize(p.design),raw=JSON.stringify(design);if(raw.length>45000)throw new Error('De gezamenlijke mailteksten zijn te lang. Gebruik maximaal 45.000 tekens.');
   (typeof centralBook_==='function'?centralBook_():book_()).getSheetByName('Evenementen').getRange(i+1,10).setValue(raw);if(typeof syncEventRow_==='function')syncEventRow_(p.code);return {saved:true};
 }
-function processMailQueue_(){if(typeof processAllWorkbooks_==='function')return processAllWorkbooks_();return processCurrentMailQueue_();}
+function processMailQueue_(){if(typeof sendWorkflowReminders_==='function')sendWorkflowReminders_();if(typeof processAllWorkbooks_==='function')return processAllWorkbooks_();return processCurrentMailQueue_();}
 function processCurrentMailQueue_() {
   // Always run the trigger in the designated InTeam sender account.
   assertSender_();
@@ -172,17 +171,17 @@ function processCurrentMailQueue_() {
       let g;
       try {
         g=findGuest_(job[2]);validateGuest_(g.r);const ev=event_(g.r[2]);
-        if(view_(g.r,ev).closed||g.r[6]||(job[1]==='uitnodiging'&&g.r[10])||(job[1]==='herinnering'&&!(g.r[10] instanceof Date))) {
+        if((job[1]==='praktisch'?g.r[6]!=='Ja':view_(g.r,ev).closed||!!g.r[6])||(job[1]==='uitnodiging'&&g.r[10])||(job[1]==='herinnering'&&!(g.r[10] instanceof Date))) {
           s.getRange(i+1,4).setValue('Overgeslagen');s.getRange(i+1,7).setValue('Uitnodiging of antwoord is gewijzigd.');continue;
         }
-        if(!['uitnodiging','herinnering'].includes(job[1]))throw new Error('Onbekend mailtype');
+        if(!['uitnodiging','herinnering','praktisch'].includes(job[1]))throw new Error('Onbekend mailtype');
         // Never automatically retry an ambiguous send.
         s.getRange(i+1,4).setValue('In behandeling');
         if(job[1]==='uitnodiging')guestSheet_().getRange(g.row,11).setValue('In behandeling — controleer bij onderbreking');
-        SpreadsheetApp.flush();mail_(g.r,false,cfg,job[1]==='herinnering',job[0]);quota--;processed++;
+        SpreadsheetApp.flush();mail_(g.r,false,cfg,job[1]==='herinnering',job[0],job[1]);quota--;processed++;
         const stamp=new Date();s.getRange(i+1,4,1,4).setValues([['Verstuurd',job[4],stamp,'']]);
         const guests=guestSheet_();if(job[1]==='uitnodiging')guests.getRange(g.row,11).setValue(stamp);
-        guests.getRange(g.row,14).setValue(job[1]==='herinnering'?'Herinnering verstuurd aan maildienst':'Uitnodiging verstuurd aan maildienst');
+        guests.getRange(g.row,14).setValue(job[1]==='praktisch'?'Praktische info verstuurd aan maildienst':job[1]==='herinnering'?'Herinnering verstuurd aan maildienst':'Uitnodiging verstuurd aan maildienst');
       } catch(e) {if(e.rateLimited){s.getRange(i+1,4).setValue('Wachtend');if(job[1]==='uitnodiging'&&g)guestSheet_().getRange(g.row,11).setValue(g.r[10]||'');s.getRange(i+1,7).setValue('Minuutlimiet bereikt; wacht op volgende verwerking.');break;}s.getRange(i+1,4).setValue('Fout — controleer');s.getRange(i+1,7).setValue(e.message);processed++;}
     }
   });
