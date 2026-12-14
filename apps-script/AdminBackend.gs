@@ -36,6 +36,7 @@ function adminApiInBook_(session,action,payload) {
       case 'guestList': result=setGuestList_(payload.keys,payload.listStatus);break;
       case 'add': result=addGuests_([payload]);break;
       case 'update': result=updateGuest_(payload);break;
+      case 'manualConfirm': result=manualConfirmGuest_(payload);break;
       case 'import': result=importGuests_(payload.text);break;
       case 'queue': result=queueGuests_(payload.keys,payload.type);break;
       case 'cancel': result=cancelJobs_(payload.ids);break;
@@ -281,4 +282,38 @@ function setGuestList_(keys,status){
  for(const g of guests)if(status==='Reserve'&&(g.r[6]||g.r[10]||jobs.some(j=>j[2]===g.r[4]&&['Wachtend','In behandeling'].includes(j[3]))))throw new Error('Een gast met antwoord of verzonden/klaargezette uitnodiging kan niet naar de reservelijst.');
  const sheet=guestSheet_();for(const g of guests){const issues=guestIssues_(g.r);sheet.getRange(g.row,18).setValue(status);sheet.getRange(g.row,13).setValue(status==='Genodigde'&&!issues.length);sheet.getRange(g.row,14).setValue(issues.length?'Controle nodig: '+issues.join('; '):status==='Reserve'?'Reserve — geen verzending':'Link gereed');}
  return {moved:guests.length,listStatus:status};
+}
+
+// Called only by authenticated adminApi under the shared ScriptLock.
+function manualConfirmGuest_(p) {
+  const g=findGuestAny_(p.key),r=g.r,ev=event_(r[2]),count=Number(p.count),companions=String(p.companions||'').trim();
+  validateGuest_(r);
+  if(isReserve_(r)||!truth_(r[12]))throw new Error('Activeer deze gast eerst op de genodigdenlijst.');
+  if(view_(r,ev).closed)throw new Error('Open eerst de reservaties voor deze voorstelling, zodat de gast het antwoord nog kan aanpassen.');
+  if(!Number.isInteger(count)||count<1||count>Number(r[3]))throw new Error('Kies een aantal binnen het maximum van deze gast.');
+  if(companions.length>500)throw new Error('Gebruik maximaal 500 tekens voor je gezelschap.');
+  if(!Number.isFinite(ev.capacity)||ev.capacity<0)throw new Error('De zaalcapaciteit is niet correct ingesteld.');
+  const used=rows_('Gasten').slice(1).reduce((n,x,i)=>n+(i+2!==g.row&&x[2]===r[2]&&x[6]==='Ja'&&!isReserve_(x)?Number(x[7])||0:0),0);
+  if(ev.capacity>0&&used+pressSeats_(r[2])+count>ev.capacity)throw new Error('Er zijn onvoldoende plaatsen beschikbaar.');
+  if(count<Number(r[7])&&typeof seatingRecord_==='function'&&ev.seatingLayout){const assigned=Object.values(seatingRecord_(r[2]).seats).filter(v=>v==='g:'+r[4]).length;if(assigned>count)throw new Error('Verwijder eerst de overtollige stoeltoewijzingen in Plaatsing.');}
+  const jobs=rows_('Mailwachtrij');
+  if(jobs.slice(1).some(j=>j[2]===p.key&&(j[3]==='In behandeling'||String(j[3]).startsWith('Fout')))||/^(In behandeling|Fout)/.test(String(r[11])))throw new Error('Controleer eerst de onzekere mailverzending voor deze gast.');
+  const changed=r[6]!=='Ja'||Number(r[7])!==count||String(r[8]||'')!==companions;
+  if(!changed)return {confirmed:true,mailStatus:String(r[11]||'Geen nieuwe bevestigingsmail nodig')};
+  const sheet=guestSheet_();
+  r[6]='Ja';r[7]=count;r[8]=textCell_(companions);r[9]=new Date();r[11]='Te versturen';
+  sheet.getRange(g.row,7,1,6).setValues([r.slice(6,12)]);
+  jobs.forEach((j,i)=>{if(i>0&&j[2]===p.key&&j[3]==='Wachtend'&&['uitnodiging','herinnering'].includes(j[1]))book_().getSheetByName('Mailwachtrij').getRange(i+1,4).setValue('Geannuleerd');});
+  const cfg=config_();
+  if(truth_(cfg['Verzenden actief'])){
+    try {
+      assertSender_();if(mailQuota_()>0){
+        sheet.getRange(g.row,12).setValue('In behandeling — controleer bij onderbreking');SpreadsheetApp.flush();
+        try {mail_(r,true,cfg);r[11]='Verstuurd '+new Date().toISOString();}
+        catch(e){r[11]=e.rateLimited?'Te versturen':'Fout — controleer voor opnieuw verzenden';sheet.getRange(g.row,14).setValue(String(e.message));}
+        sheet.getRange(g.row,12).setValue(r[11]);
+      }
+    } catch(e){sheet.getRange(g.row,14).setValue('Bevestiging wacht: '+String(e.message));}
+  }
+  return {confirmed:true,mailStatus:r[11]};
 }
