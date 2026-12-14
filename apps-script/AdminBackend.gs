@@ -21,7 +21,7 @@ function adminApiInBook_(session,action,payload) {
   const email=requireAdmin_(session);payload=payload||{};
   if(action==='seatingGet')return locked_(()=>seatingGet_(payload));
   if(action==='seatingSave')return locked_(()=>seatingSave_(payload,email));
-  if(action==='snapshot') return locked_(()=>{ensureGuestNames_();ensureGuestCategoryColumn_();ensureGuestPreparationColumns_();if(typeof prepareWorkbookGuests_==='function'){prepareWorkbookGuests_();updateWorkbookOverview_();}return snapshot_();});
+  if(action==='snapshot') return locked_(()=>{ensureGuestNames_();ensureGuestCategoryColumn_();ensureGuestPreparationColumns_();ensurePaidTicketsColumn_();if(typeof prepareWorkbookGuests_==='function'){prepareWorkbookGuests_();updateWorkbookOverview_();}return snapshot_();});
   if(action==='preview') {const g=findGuest_(payload.key);return mailOptions_(g.r,false,config_(),payload.type==='herinnering',payload.type==='praktisch'?'praktisch':undefined);}
   if(action==='process') {processMailQueue_();return snapshot_();}
   return locked_(()=>{
@@ -53,7 +53,7 @@ function adminApiInBook_(session,action,payload) {
 }
 function snapshot_() {
   const cfg=config_(),mailer=mailStatus_(),rs=rows_('Gasten').slice(1).filter(r=>r[0]||r[1]);
-  const guests=rs.map(r=>({...guestNames_(r),category:String(r[16]||''),listStatus:isReserve_(r)?'Reserve':'Genodigde',notes:String(r[18]||''),issues:guestIssues_(r),email:String(r[1]),event:String(r[2]),max:Number(r[3]),key:String(r[4]),link:String(r[5]),status:String(r[6]),count:Number(r[7])||0,companions:String(r[8]),updated:r[9]?String(r[9]):'',invited:r[10]?String(r[10]):'',confirmation:String(r[11]),active:truth_(r[12]),delivery:String(r[13])}));
+  const guests=rs.map(r=>({...guestNames_(r),category:String(r[16]||''),listStatus:isReserve_(r)?'Reserve':'Genodigde',notes:String(r[18]||''),paidTickets:paidTickets_(r),issues:guestIssues_(r),email:String(r[1]),event:String(r[2]),max:Number(r[3]),key:String(r[4]),link:String(r[5]),status:String(r[6]),count:Number(r[7])||0,companions:String(r[8]),updated:r[9]?String(r[9]):'',invited:r[10]?String(r[10]):'',confirmation:String(r[11]),active:truth_(r[12]),delivery:String(r[13])}));
   const events=rows_('Evenementen').slice(1).filter(r=>r[0]).map(r=>({...event_(r[0]),workbookUrl:typeof eventWorkbookUrl_==='function'?eventWorkbookUrl_(r[0]):'',hasWorkbook:!!r[12]}));
   const queue=rows_('Mailwachtrij').slice(1).filter(r=>r[0]).map(r=>({id:r[0],type:r[1],key:r[2],status:r[3],created:String(r[4]),sent:r[5]?String(r[5]):'',error:String(r[6]||'')}));
   return {categories:guestCategories_(),guests,press:pressEntries_(),events,queue,settings:{url:String(cfg['Publieke URL']||''),name:String(cfg.Afzendernaam||''),replyTo:String(cfg.Antwoordadres||''),sending:truth_(cfg['Verzenden actief'])},quota:mailer.remaining,mailer};
@@ -72,7 +72,7 @@ function newGuest_(input,base) {
   if(String(input.notes||'').length>4000)throw new Error('Gebruik maximaal 4000 tekens voor opmerkingen.');
   if(email.length>254) throw new Error('E-mailadres is te lang.');
   const r=[names.name,email,event,max,'','','',0,'','','','',true,'Link gereed',names.firstName,names.lastName,validateCategory_(input.category||'')];
-  r.push(input.listStatus==='Reserve'?'Reserve':'Genodigde',textCell_(input.notes||''));
+  r.push(input.listStatus==='Reserve'?'Reserve':'Genodigde',textCell_(input.notes||''),Number(input.paidTickets||0));paidTickets_(r);
   const check=r.slice();check[17]='Genodigde';if(input.allowIncomplete||input.firstName===undefined){check[1]=check[1]||'controle@example.com';check[15]=check[15]||'Controle nodig';if(guestIssues_(check).length)check[1]='controle@example.com';}validateGuest_(check);
   const issues=guestIssues_(r);r[12]=!isReserve_(r)&&!issues.length;r[13]=issues.length?'Controle nodig: '+issues.join('; '):isReserve_(r)?'Reserve — geen verzending':'Link gereed';
   r[4]=Utilities.getUuid()+Utilities.getUuid();r[5]=base+'?uitnodiging='+r[4];return r;
@@ -81,7 +81,7 @@ function addGuests_(inputs) {
   if(!Array.isArray(inputs)||inputs.length<1||inputs.length>500) throw new Error('Voeg 1 tot 500 gasten tegelijk toe.');
   const base=baseUrl_(config_()),existing=new Set(rows_('Gasten').slice(1).map(r=>String(r[1]).trim().toLowerCase()+'|'+r[2]));
   const prepared=inputs.map((input,i)=>{try {const r=newGuest_(input,base),id=r[1]+'|'+r[2];if(existing.has(id)) throw new Error('E-mailadres bestaat al voor dit evenement.');existing.add(id);return r;}catch(e){throw new Error('Rij '+(i+1)+': '+e.message);}});
-  const sheet=guestSheet_();ensureGuestNames_();ensureGuestCategoryColumn_();ensureGuestPreparationColumns_();appendRows_(guestSheet_(),prepared,19);
+  const sheet=guestSheet_();ensureGuestNames_();ensureGuestCategoryColumn_();ensureGuestPreparationColumns_();ensurePaidTicketsColumn_();appendRows_(guestSheet_(),prepared,20);
   return {added:prepared.length};
 }
 function importGuests_(text) {
@@ -90,7 +90,7 @@ function importGuests_(text) {
   const first=clean.split(/\r?\n/)[0],sep=first.includes('\t')?'\t':first.includes(';')?';':',';
   const parsed=Utilities.parseCsv(clean,sep).filter(r=>r.some(c=>String(c).trim()));
   if(parsed[0]&&['naam','voornaam'].includes(String(parsed[0][0]).trim().toLowerCase())) parsed.shift();
-  return addGuests_(parsed.map(r=>{if(r.length===4)return {name:r[0],email:r[1],event:r[2],max:r[3]};if(r.length<5||r.length>8) throw new Error('Gebruik vijf kolommen, eventueel gevolgd door Categorie.');return {firstName:r[0],lastName:r[1],email:r[2],event:r[3],max:r[4],category:r[5]||'',listStatus:r[6]||'Genodigde',notes:r[7]||'',allowIncomplete:true};}));
+  return addGuests_(parsed.map(r=>{if(r.length===4)return {name:r[0],email:r[1],event:r[2],max:r[3]};if(r.length<5||r.length>9) throw new Error('Gebruik vijf kolommen, eventueel gevolgd door Categorie.');return {firstName:r[0],lastName:r[1],email:r[2],event:r[3],max:r[4],category:r[5]||'',listStatus:r[6]||'Genodigde',notes:r[7]||'',paidTickets:r[8]||0,allowIncomplete:true};}));
 }
 function queueGuests_(keys,type) {
   if(!['uitnodiging','herinnering','praktisch'].includes(type)) throw new Error('Onbekend mailtype.');
@@ -195,16 +195,17 @@ function updateGuest_(p) {
   const names=inputGuestNames_(p),name=names.name,email=String(p.email||'').trim().toLowerCase(),max=Number(p.max);
   if(email.length>254) throw new Error('Controleer het e-mailadres.');
   const category=validateCategory_(p.category===undefined?(r[16]||''):p.category);
-  const proposed=r.slice();proposed[0]=name;proposed[1]=email;proposed[3]=max;proposed[14]=names.firstName;proposed[15]=names.lastName;const check=proposed.slice();check[17]='Genodigde';validateGuest_(check);
+  const proposed=r.slice();proposed[0]=name;proposed[1]=email;proposed[3]=max;proposed[14]=names.firstName;proposed[15]=names.lastName;proposed[19]=p.paidTickets===undefined?Number(r[19]||0):Number(p.paidTickets);paidTickets_(proposed);const check=proposed.slice();check[17]='Genodigde';if(r.length<19&&p.firstName===undefined)check.length=18;validateGuest_(check);
   if(r[6]==='Ja'&&max<Number(r[7])) throw new Error('Het maximum mag niet lager zijn dan de bevestigde reservatie.');
   if(rows_('Gasten').slice(1).some((x,i)=>i+2!==g.row&&String(x[1]).trim().toLowerCase()===email&&x[2]===r[2])) throw new Error('E-mailadres bestaat al voor dit evenement.');
   if(r[1]!==email&&rows_('Mailwachtrij').slice(1).some(j=>j[2]===p.key&&j[3]==='Wachtend')) throw new Error('Annuleer eerst de wachtende mail voor deze gast voordat je het e-mailadres wijzigt.');
-  ensureGuestNames_();
+  ensureGuestNames_();ensurePaidTicketsColumn_();
   const sheet=guestSheet_();
   sheet.getRange(g.row,1,1,4).setValues([[name,email,r[2],max]]);
   sheet.getRange(g.row,15,1,2).setValues([[names.firstName,names.lastName]]);
   ensureGuestCategoryColumn_();sheet.getRange(g.row,17).setValue(category);
   if(r.length>=19){sheet.getRange(g.row,19).setValue(textCell_(p.notes===undefined?r[18]:p.notes));if(String(r[13]).startsWith('Controle nodig')){sheet.getRange(g.row,13).setValue(!isReserve_(r));sheet.getRange(g.row,14).setValue(isReserve_(r)?'Reserve — geen verzending':'Link gereed');}}
+  sheet.getRange(g.row,20).setValue(proposed[19]);
   return {saved:true};
 }
 
@@ -316,4 +317,12 @@ function manualConfirmGuest_(p) {
     } catch(e){sheet.getRange(g.row,14).setValue('Bevestiging wacht: '+String(e.message));}
   }
   return {confirmed:true,mailStatus:r[11]};
+}
+
+function ensurePaidTicketsColumn_(){
+ ensureGuestPreparationColumns_();
+ const s=book_().getSheetByName('Gasten'),header=s.getDataRange().getValues()[0];
+ if(header.includes('Betalende extra tickets'))return;
+ const column=header.length+1;if(column>s.getMaxColumns())s.insertColumnsAfter(s.getMaxColumns(),1);
+ s.getRange(1,column).setValue('Betalende extra tickets');
 }

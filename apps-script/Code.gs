@@ -62,8 +62,10 @@ function event_(code) {
   return {title,design,code:r[0],name:String(r[1]),date:String(r[2]),venue:String(r[3]),address:String(r[4]),deadline:r[5] ? new Date(r[5]).getTime():null,capacity:Number(r[6]),pressQuota:Math.max(0,Number(r[10])||0),seatingLayout:String(r[11]||'')||(/arenberg/i.test(String(r[3]))?'arenberg-jamie-2026-v1':''),open:truth_(r[7])};
 }
 function isReserve_(r){return String(r[17]||'').trim().toLowerCase()==='reserve';}
+function paidTickets_(r,count){const paid=Number(r[19]||0),max=Number(r[3]);if(!Number.isInteger(paid)||paid<0||paid>max)throw new Error('Controleer het aantal betalende extra tickets.');return count===undefined?paid:Math.max(0,Number(count)-(max-paid));}
 function guestIssues_(r){const issues=[];if(!String(r[15]||'').trim()&&r.length>=19)issues.push('Achternaam ontbreekt');if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(r[1]||'').trim()))issues.push('Controleer e-mailadres');return issues;}
 function validateGuest_(r) {
+  paidTickets_(r);
   if(isReserve_(r))throw new Error('Reserve: verplaats deze persoon eerst naar de genodigden.');
   if(r.length>=19&&guestIssues_(r).length)throw new Error('Controle nodig: '+guestIssues_(r).join('; '));
   if(!String(r[0]).trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(r[1]).trim())) throw new Error('Vul een naam en geldig e-mailadres in.');
@@ -93,7 +95,7 @@ function findGuestInBook_(token) {
 }
 function invitationEvent_(r,ev,now) {const w=ev.design.workflow||{},start=Date.parse(w.reserveStart),end=Date.parse(w.reserveDeadline),sent=r[10] instanceof Date?r[10].getTime():NaN;now=now===undefined?Date.now():now;const second=Number.isFinite(start)&&Number.isFinite(end)&&now>=start&&(!Number.isFinite(sent)||sent>=start);return second?{...ev,deadline:end}:ev;}
 function invitationDeadlineText_(deadline){return deadline===null?'':new Intl.DateTimeFormat('nl-BE',{timeZone:'Europe/Brussels',weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date(deadline))+' om '+new Intl.DateTimeFormat('nl-BE',{timeZone:'Europe/Brussels',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(deadline))+' uur';}
-function view_(r,ev) { ev=invitationEvent_(r,ev);const timing=createMailEngine_().timing(ev.design);const guestEvent={...ev,practical:{foyer:ev.design.foyerTime||'',tickets:ev.design.ticketDeadlineTime||'',start:timing.aanvang||'',end:timing.einduur||'',pause:20},design:{background:ev.design.background,accent:ev.design.accent,textColor:ev.design.textColor,imageUrl:ev.design.imageUrl,welcome:ev.design.welcome}};const names=guestNames_(r);return {name:names.firstName,firstName:names.firstName,lastName:names.lastName,fullName:names.name,max:Number(r[3]),status:String(r[6]||''),count:Number(r[7]||1),companions:String(r[8]||''),event:guestEvent,closed:!ev.open||(ev.deadline!==null&&(!Number.isFinite(ev.deadline)||Date.now()>ev.deadline))}; }
+function view_(r,ev) { ev=invitationEvent_(r,ev);const timing=createMailEngine_().timing(ev.design);const guestEvent={...ev,practical:{foyer:ev.design.foyerTime||'',tickets:ev.design.ticketDeadlineTime||'',start:timing.aanvang||'',end:timing.einduur||'',pause:20},design:{background:ev.design.background,accent:ev.design.accent,textColor:ev.design.textColor,imageUrl:ev.design.imageUrl,welcome:ev.design.welcome}};const names=guestNames_(r);return {name:names.firstName,firstName:names.firstName,lastName:names.lastName,fullName:names.name,max:Number(r[3]),paidTickets:paidTickets_(r),status:String(r[6]||''),count:Number(r[7]||1),companions:String(r[8]||''),event:guestEvent,closed:!ev.open||(ev.deadline!==null&&(!Number.isFinite(ev.deadline)||Date.now()>ev.deadline))}; }
 function getInvitation(token) { const g=findGuest_(token); return view_(g.r,event_(g.r[2])); }
 function saveReservation(token,payload) {
   return locked_(()=>{
@@ -121,7 +123,7 @@ function saveReservation(token,payload) {
 function esc_(v) { return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function mailOptions_(r,confirmation,cfg,reminder,explicitType) {
   const ev=invitationEvent_(r,event_(r[2])),type=explicitType|| (confirmation?(r[6]==='Ja'?'bevestiging':'afmelding'):(reminder?'herinnering':'uitnodiging'));
-  const names=guestNames_(r),vars={naam:names.firstName,voornaam:names.firstName,achternaam:names.lastName,volledigenaam:names.name,voorstelling:ev.title,premiere:ev.name,datum:ev.date,locatie:ev.venue,adres:ev.address,aantal:r[7],maxplaatsen:r[3],antwoorddeadline:invitationDeadlineText_(ev.deadline),link:r[5]};
+  const names=guestNames_(r),vars={naam:names.firstName,voornaam:names.firstName,achternaam:names.lastName,volledigenaam:names.name,voorstelling:ev.title,premiere:ev.name,datum:ev.date,locatie:ev.venue,adres:ev.address,aantal:r[7],maxplaatsen:r[3],betalendetickets:paidTickets_(r),vrijkaarten:Number(r[3])-paidTickets_(r),betalendbevestigd:paidTickets_(r,r[7]),antwoorddeadline:invitationDeadlineText_(ev.deadline),link:r[5]};
   const rendered=createMailEngine_().render(ev.design,type,vars);
   return Object.assign(rendered,{to:String(r[1]).trim(),name:String(cfg.Afzendernaam||'InTeam Producties'),from:'premiere@inteam-producties.be',replyTo:'premiere@inteam-producties.be'});
 }
@@ -181,7 +183,7 @@ function doGet(e) {
 }
 // Resolve the physical order by headers; never store column positions in guest data.
 function guestColumnMap_(headers) {
-  const names=HEADERS_.concat('Categorie',...(['Lijststatus','Opmerking'].every(n=>headers.includes(n))?['Lijststatus','Opmerking']:[])),map=names.map((name,i)=>{
+  const names=HEADERS_.concat('Categorie',...(['Lijststatus','Opmerking'].every(n=>headers.includes(n))?['Lijststatus','Opmerking']:[]),...(headers.includes('Betalende extra tickets')?['Betalende extra tickets']:[])),map=names.map((name,i)=>{
     const matches=headers.map((h,n)=>String(h).trim()===name?n:-1).filter(n=>n>=0);
     if(matches.length>1)throw new Error('Dubbele kolom in Gasten: '+name+'.');
     if(matches.length)return matches[0];

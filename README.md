@@ -172,3 +172,7 @@ De buitenpagina toont onmiddellijk laadfeedback. Gastgegevens komen mee met het 
 
 ### Uitnodiging: praktische gegevens en compacte compositie
 De kop toont alleen het InTeam-logo. De Jamie-visual heeft minder lege bovenruimte en een groter showlogo. Het infoblok bevat de voorstellingstitel, datum, adres, foyeropening, ticketafhaaltijd, aanvang en verwacht einde inclusief twintig minuten pauze uit de showinstellingen. Bij Arenberg staat ook de link naar bereikbaarheid en parkeren. Het personenkeuzeveld blijft leeg en verplicht, met het pijltje 18 pixels van de rechterrand. Demo en beheervoorbeeld gebruiken hetzelfde ontwerp. Deze publicatie verstuurt geen mails.
+
+## Betalende extra tickets
+
+Gasten hebben een apart veld Betalende extra tickets binnen Max plaatsen. De overige plaatsen zijn vrijkaarten. De uitnodiging, herinnering en persoonlijke webpagina noemen deze verdeling. Bevestiging en praktische mail rekenen met het werkelijk bevestigde aantal: eerst de vrijkaarten, daarna de betalende tickets. Betaling gebeurt aan de genodigdenbalie, aan de ingang van de foyer. Een prijs of betaalstatus wordt niet verondersteld. Bewerken verstuurt geen mails. CSV exporteert het aantal; import ondersteunt een negende kolom Betalende extra tickets.
