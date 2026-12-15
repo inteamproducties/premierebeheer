@@ -148,7 +148,7 @@ function mailQuota_() {const s=mailStatus_();if(!s.ready)throw new Error(s.messa
 function mail_(r,confirmation,cfg,reminder,jobId,explicitType) {
   const options=mailOptions_(r,confirmation,cfg,reminder,explicitType);
   const digest=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,String(r[4])+'|'+String(r[9])+'|'+(confirmation?'bevestiging':'uitnodiging')).map(x=>('0'+((x+256)%256).toString(16)).slice(-2)).join('');
-  const result=relayRequest_('POST','/send',{id:jobId||digest,to:options.to,name:options.name,subject:options.subject,body:options.body,htmlBody:options.htmlBody});
+  const result=relayRequest_('POST','/send',{id:jobId||digest,to:options.to,name:options.name,subject:options.subject,body:options.body,htmlBody:options.htmlBody,...(confirmation?{bccPremiere:true}:{})});
   if(result.accepted!==true) throw new Error('Geen verzendbevestiging ontvangen. Controleer de mailstatus.');
 }
 
