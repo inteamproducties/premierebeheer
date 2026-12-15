@@ -216,7 +216,7 @@ function updateGuest_(p) {
   const proposed=r.slice();proposed[0]=name;proposed[1]=email;proposed[3]=max;proposed[14]=names.firstName;proposed[15]=names.lastName;proposed[19]=p.paidTickets===undefined?Number(r[19]||0):Number(p.paidTickets);paidTickets_(proposed);const check=proposed.slice();check[17]='Genodigde';if(r.length<19&&p.firstName===undefined)check.length=18;validateGuest_(check);
   if(r[6]==='Ja'&&max<Number(r[7])) throw new Error('Het maximum mag niet lager zijn dan de bevestigde reservatie.');
   if(rows_('Gasten').slice(1).some((x,i)=>i+2!==g.row&&String(x[1]).trim().toLowerCase()===email&&x[2]===r[2])) throw new Error('E-mailadres bestaat al voor dit evenement.');
-  if(r[1]!==email&&rows_('Mailwachtrij').slice(1).some(j=>j[2]===p.key&&j[3]==='Wachtend')) throw new Error('Annuleer eerst de wachtende mail voor deze gast voordat je het e-mailadres wijzigt.');
+  if(r[1]!==email&&rows_('Mailwachtrij').slice(1).some(j=>j[2]===p.key&&['Wachtend','In behandeling'].includes(j[3]))) throw new Error('Annuleer eerst de wachtende mail voor deze gast voordat je het e-mailadres wijzigt.');
   ensureGuestNames_();ensurePaidTicketsColumn_();
   const sheet=guestSheet_();
   sheet.getRange(g.row,1,1,4).setValues([[name,email,r[2],max]]);
