@@ -49,6 +49,21 @@ final class JamieRelay {
         $minute=$used(60);$hour=$used(3600);
         return ['minute'=>['limit'=>self::MINUTE_LIMIT,'used'=>$minute,'remaining'=>max(0,self::MINUTE_LIMIT-$minute),'intervalSeconds'=>self::SEND_INTERVAL_SECONDS],'hour'=>['limit'=>$this->limit,'used'=>$hour,'remaining'=>max(0,$this->limit-$hour),'derived'=>true,'internal'=>true,'providerLimitKnown'=>false]];
     }
+    private function sentCounts(array $rows): array {
+        $timestamp=($this->clock)();
+        $now=(new DateTimeImmutable('@'.(int)$timestamp))->setTimezone(new DateTimeZone('Europe/Brussels'));
+        $day=$now->setTime(0,0);
+        $week=$day->modify('-'.((int)$day->format('N')-1).' days');
+        $today=0;$thisWeek=0;
+        foreach($rows as $row){
+            if(($row['state']??'')!=='accepted')continue;
+            $sent=(float)($row['submittedAt']??$row['created']??0);
+            if($sent>$timestamp)continue;
+            if($sent>=$day->getTimestamp())$today++;
+            if($sent>=$week->getTimestamp())$thisWeek++;
+        }
+        return ['today'=>$today,'week'=>$thisWeek,'timezone'=>'Europe/Brussels','weekStartsOn'=>'monday'];
+    }
     private function pace(array $rows, string $id): void {
         $last=0.0;foreach($rows as $key=>$row)if($key!==$id)$last=max($last,(float)($row['submittedAt']??$row['created']));
         $target=$last+self::SEND_INTERVAL_SECONDS;
@@ -68,7 +83,7 @@ final class JamieRelay {
         }
         unset($row);
     }
-    public function status(): array { return $this->transact(function($rows,$persist){$this->archivePending($rows,$persist);return ['sender'=>self::SENDER,'remaining'=>$this->remaining($rows),'limits'=>$this->limits($rows),'configured'=>true,'archive'=>['configured'=>$this->archive?->configured()??false,'pending'=>count(array_filter($rows,fn($r)=>$r['state']==='accepted'&&($r['archive']??'')==='pending')),'saved'=>count(array_filter($rows,fn($r)=>($r['archive']??'')==='saved'))]];}); }
+    public function status(): array { return $this->transact(function($rows,$persist){$this->archivePending($rows,$persist);return ['sender'=>self::SENDER,'remaining'=>$this->remaining($rows),'limits'=>$this->limits($rows),'sent'=>$this->sentCounts($rows),'configured'=>true,'archive'=>['configured'=>$this->archive?->configured()??false,'pending'=>count(array_filter($rows,fn($r)=>$r['state']==='accepted'&&($r['archive']??'')==='pending')),'saved'=>count(array_filter($rows,fn($r)=>($r['archive']??'')==='saved'))]];}); }
     public function send(array $p): array {
         $fields = array_keys($p); sort($fields);
         $expected = ['id','to','name','subject','body','htmlBody']; sort($expected);
