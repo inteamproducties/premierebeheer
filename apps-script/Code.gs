@@ -141,7 +141,7 @@ function relayRequest_(method,path,payload) {
   return result;
 }
 function mailStatus_() {
-  try {const r=relayRequest_('GET','/status');if(!Number.isInteger(r.remaining)||r.remaining<0||r.configured!==true)throw new Error('Ongeldige servicestatus.');return {ready:true,remaining:r.remaining,sender:r.sender,limits:r.limits||null,archive:r.archive||null};}
+  try {const r=relayRequest_('GET','/status');if(!Number.isInteger(r.remaining)||r.remaining<0||r.configured!==true)throw new Error('Ongeldige servicestatus.');return {ready:true,remaining:r.remaining,sender:r.sender,limits:r.limits||null,archive:r.archive||null,sent:r.sent&&Number.isInteger(r.sent.today)&&r.sent.today>=0&&Number.isInteger(r.sent.week)&&r.sent.week>=0?r.sent:null};}
   catch(e){return {ready:false,remaining:0,sender:'premiere@inteam-producties.be',message:'Verzendservice niet bereikbaar of nog niet gekoppeld.'};}
 }
 function mailQuota_() {const s=mailStatus_();if(!s.ready)throw new Error(s.message);return s.remaining;}
