@@ -53,7 +53,7 @@ function ensureGuestNames_() {
 }
 function config_() { return Object.fromEntries(rows_('Instellingen').slice(1).map(r=>[r[0],r[1]])); }
 function truth_(v) { return v===true || String(v).toLowerCase()==='true' || String(v).toLowerCase()==='ja'; }
-function locked_(fn) { const l=LockService.getScriptLock(); l.waitLock(20000); try { return fn(); } finally { SpreadsheetApp.flush(); l.releaseLock(); } }
+function locked_(fn) { const l=LockService.getScriptLock(); if(!l.tryLock(20000))throw new Error('Het beheer is nog bezig met een andere wijziging. Wacht even en vernieuw de gegevens voordat je opnieuw probeert.'); try { return fn(); } finally { try { SpreadsheetApp.flush(); } finally { l.releaseLock(); } } }
 function event_(code) {
   const r=typeof eventRow_==='function'?eventRow_(code):rows_('Evenementen').slice(1).find(r=>r[0]===code);
   if(!r) throw new Error('Dit evenement is niet beschikbaar.');
@@ -162,17 +162,30 @@ function sendSelected_() {
 }
 function sendConfirmations_() {
   assertSender_();
-  locked_(()=>{
-    const cfg=config_();if(!truth_(cfg['Verzenden actief'])) return;
-    let quota=mailQuota_(),processed=0;const start=Date.now(),rs=rows_('Gasten'),s=guestSheet_();
-    for(let i=1;i<rs.length&&quota>0&&processed<15&&Date.now()-start<45000;i++) {
-      const r=rs[i];if(r[11]!=='Te versturen'||!truth_(r[12])) continue;processed++;
-      s.getRange(i+1,12).setValue('In behandeling — controleer bij onderbreking');SpreadsheetApp.flush();
-      try {mail_(r,true,cfg);s.getRange(i+1,12).setValue('Verstuurd '+new Date().toISOString());quota--;}
-      catch(e) {if(e.rateLimited){s.getRange(i+1,12).setValue('Te versturen');break;}s.getRange(i+1,12).setValue('Fout — controleer voor opnieuw verzenden');s.getRange(i+1,14).setValue(e.message);}
-    }
-  });
+  if(!truth_(config_()['Verzenden actief'])||mailQuota_()<1)return;
+  const start=Date.now();
+  for(let processed=0;processed<15&&Date.now()-start<45000;processed++) {
+    const claim=locked_(()=>{
+      const cfg=config_();if(!truth_(cfg['Verzenden actief']))return null;
+      const rs=rows_('Gasten'),i=rs.findIndex((r,n)=>n>0&&r[11]==='Te versturen'&&truth_(r[12]));
+      if(i<1)return null;
+      guestSheet_().getRange(i+1,12).setValue('In behandeling — controleer bij onderbreking');
+      return {guest:rs[i].slice(),cfg};
+    });
+    if(!claim)break;
+    let error=null;try{mail_(claim.guest,true,claim.cfg);}catch(e){error=e;}
+    locked_(()=>{
+      const g=findGuestAny_(claim.guest[4]);
+      // A newer reservation has its own confirmation pending; do not overwrite it.
+      if(g.r[11]!=='In behandeling — controleer bij onderbreking'||String(g.r[9])!==String(claim.guest[9]))return;
+      const s=guestSheet_();
+      s.getRange(g.row,12).setValue(error?(error.rateLimited?'Te versturen':'Fout — controleer voor opnieuw verzenden'):'Verstuurd '+new Date().toISOString());
+      if(error&&!error.rateLimited)s.getRange(g.row,14).setValue(error.message);
+    });
+    if(error&&error.rateLimited)break;
+  }
 }
+
 function doGet(e) {
   if(e&&e.parameter&&e.parameter.beheer==='1'){
     const t=HtmlService.createTemplateFromFile('Admin');t.session='';
