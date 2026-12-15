@@ -206,7 +206,7 @@ $('pressAdd').onclick=()=>{if(!data.events.length){notice('Voeg eerst een voorst
 $('pressForm').onsubmit=async e=>{e.preventDefault();if(await run('pressSave',{id:$('pressId').value,firstName:$('pressFirstName').value,lastName:$('pressLastName').value,outlet:$('pressOutlet').value,email:$('pressEmail').value,event:$('pressEvent').value,count:Number($('pressCount').value),notes:$('pressNotes').value},'Perscontact opgeslagen. Plaatsen zijn meegeteld.'))$('pressDialog').close();};
 $('pressRows').onclick=e=>{const b=e.target.closest('button');if(!b)return;const p=(data.press||[]).find(p=>p.id===(b.dataset.pressEdit||b.dataset.pressDelete));if(!p)return;if(b.dataset.pressDelete){confirmAction('Perscontact verwijderen','De '+p.count+' persplaatsen van '+p.firstName+' '+p.lastName+' worden vrijgegeven.','Verwijderen',()=>run('pressDelete',{id:p.id},'Perscontact verwijderd.'));return;}for(const [id,value] of Object.entries({pressId:p.id,pressFirstName:p.firstName,pressLastName:p.lastName,pressOutlet:p.outlet,pressEmail:p.email,pressEvent:p.event,pressCount:p.count,pressNotes:p.notes}))$(id).value=value;$('pressDialog').showModal();};
 let mailWave=null,mailWaveClockOffset=0,mailWavePollBusy=false;
-function acceptMailWave(wave){mailWave=wave;mailWaveClockOffset=Number(wave.serverNow)-Date.now();}
+function acceptMailWave(wave){if(mailWave&&Number(wave.serverNow)<=Number(mailWave.serverNow))return;mailWave=wave;mailWaveClockOffset=Number(wave.serverNow)-Date.now();}
 function mailWaveLabel(wave,now,sending){
  if(!sending)return 'Automatische verzending staat uit';
  if(!wave?.nextExpected)return 'Volgende ronde: schema wordt opgehaald…';
