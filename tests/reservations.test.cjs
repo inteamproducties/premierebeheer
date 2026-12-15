@@ -118,3 +118,8 @@ test('lock wordt ook vrijgegeven als flush faalt; drukke lock geeft Nederlandse 
 test('adreswijziging is ook geblokkeerd voor een reeds geclaimde mail',()=>{
  const f=fixture();f.c.queueGuests_([f.key],'uitnodiging');f.tables.Mailwachtrij[1][3]='In behandeling';assert.throws(()=>f.c.updateGuest_({key:f.key,name:'Jan',email:'ander@example.com',max:2}),/Annuleer/);assert.equal(f.tables.Gasten[1][1],'jan@example.com');
 });
+
+test('Ja en Nee bevestigingen krijgen vaste BCC, uitnodigingen en reminders niet',()=>{
+ for(const status of ['Ja','Nee']){const f=fixture();f.c.saveReservation(f.key,{status,count:1});f.tables.Instellingen[1][1]=true;f.c.sendConfirmations_();assert.equal(f.sent.length,1);assert.equal(f.sent[0].bccPremiere,true);}
+ const f=fixture();f.c.queueGuests_([f.key],'uitnodiging');f.tables.Instellingen[1][1]=true;f.c.processMailQueue_();assert.equal(f.sent[0].bccPremiere,undefined);
+});
