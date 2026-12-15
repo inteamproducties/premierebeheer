@@ -45,7 +45,7 @@ final class JamieRelay {
     }
     private function limits(array $rows): array {
         $now=($this->clock)();
-        $used=static fn(int $seconds): int => count(array_filter($rows,static fn($r)=>($r['submittedAt']??$r['created'])>$now-$seconds));
+        $used=static fn(int $seconds): int => array_sum(array_map(static fn($r)=>(int)($r['recipients']??1),array_filter($rows,static fn($r)=>($r['submittedAt']??$r['created'])>$now-$seconds)));
         $minute=$used(60);$hour=$used(3600);
         return ['minute'=>['limit'=>self::MINUTE_LIMIT,'used'=>$minute,'remaining'=>max(0,self::MINUTE_LIMIT-$minute),'intervalSeconds'=>self::SEND_INTERVAL_SECONDS],'hour'=>['limit'=>$this->limit,'used'=>$hour,'remaining'=>max(0,$this->limit-$hour),'derived'=>true,'internal'=>true,'providerLimitKnown'=>false]];
     }
@@ -65,8 +65,7 @@ final class JamieRelay {
         return ['today'=>$today,'week'=>$thisWeek,'timezone'=>'Europe/Brussels','weekStartsOn'=>'monday'];
     }
     private function pace(array $rows, string $id): void {
-        $last=0.0;foreach($rows as $key=>$row)if($key!==$id)$last=max($last,(float)($row['submittedAt']??$row['created']));
-        $target=$last+self::SEND_INTERVAL_SECONDS;
+        $target=0.0;foreach($rows as $key=>$row)if($key!==$id)$target=max($target,(float)($row['submittedAt']??$row['created'])+self::SEND_INTERVAL_SECONDS*(int)($row['recipients']??1));
         while(($wait=$target-($this->clock)())>0)($this->sleep)((int)ceil($wait*1000000));
     }
     private function remaining(array $rows): int {
@@ -86,7 +85,9 @@ final class JamieRelay {
     public function status(): array { return $this->transact(function($rows,$persist){$this->archivePending($rows,$persist);return ['sender'=>self::SENDER,'remaining'=>$this->remaining($rows),'limits'=>$this->limits($rows),'sent'=>$this->sentCounts($rows),'configured'=>true,'archive'=>['configured'=>$this->archive?->configured()??false,'pending'=>count(array_filter($rows,fn($r)=>$r['state']==='accepted'&&($r['archive']??'')==='pending')),'saved'=>count(array_filter($rows,fn($r)=>($r['archive']??'')==='saved'))]];}); }
     public function send(array $p): array {
         $fields = array_keys($p); sort($fields);
-        $expected = ['id','to','name','subject','body','htmlBody']; sort($expected);
+        $expected = ['id','to','name','subject','body','htmlBody'];
+        if(array_key_exists('bccPremiere',$p)){if($p['bccPremiere']!==true)throw new RelayError(400,'Invalid confirmation copy');$expected[]='bccPremiere';}
+        sort($expected);
         if ($fields !== $expected) throw new RelayError(400, 'Invalid message fields');
         if (!is_string($p['id']) || !preg_match('/^[A-Za-z0-9_-]{16,120}$/D', $p['id'])) throw new RelayError(400, 'Invalid message ID');
         if (!is_string($p['to']) || strlen($p['to']) > 254 || !filter_var($p['to'], FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n,;<>]/', $p['to'])) throw new RelayError(400, 'Exactly one recipient required');
@@ -102,10 +103,11 @@ final class JamieRelay {
                 if ($old['state'] === 'accepted') {$this->archivePending($rows,$persist);return ['accepted'=>true, 'duplicate'=>true, 'sender'=>self::SENDER];}
                 throw new RelayError(409, 'Previous send uncertain; check before retrying');
             }
-            if ($this->remaining($rows) < 1) throw new RelayError(429, 'Rolling minute or hour sending limit reached');
-            $rows[$p['id']] = ['digest'=>$digest,'state'=>'pending','created'=>($this->clock)()]; $persist($rows);
+            if ($this->remaining($rows) < (!empty($p['bccPremiere'])?2:1)) throw new RelayError(429, 'Rolling minute or hour sending limit reached');
+            $rows[$p['id']] = ['digest'=>$digest,'state'=>'pending','created'=>($this->clock)(),'recipients'=>!empty($p['bccPremiere'])?2:1]; $persist($rows);
             $boundary = 'jamie-' . bin2hex(random_bytes(16));
             $headers = ['From'=>'=?UTF-8?B?'.base64_encode($p['name']).'?= <'.self::SENDER.'>', 'Reply-To'=>self::SENDER, 'Date'=>gmdate('D, d M Y H:i:s').' +0000', 'MIME-Version'=>'1.0', 'Content-Type'=>'multipart/alternative; boundary="'.$boundary.'"', 'Message-ID'=>'<'.$p['id'].'@inteam-producties.be>'];
+            if(!empty($p['bccPremiere']))$headers['Bcc']=self::SENDER;
             $body = '';
             foreach (['text/plain'=>$p['body'], 'text/html'=>$p['htmlBody']] as $type=>$content) $body .= '--'.$boundary."\r\nContent-Type: $type; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n".chunk_split(base64_encode($content),76,"\r\n");
             $body .= '--'.$boundary."--\r\n";
