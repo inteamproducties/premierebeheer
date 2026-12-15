@@ -19,6 +19,7 @@ function requireAdmin_(session) {
 function adminApi(session,action,payload){requireAdmin_(session);if(payload?.event&&payload?._event&&payload.event!==payload._event)throw new Error('De actie hoort bij een andere voorstelling.');return typeof withEventWorkbook_==='function'?withEventWorkbook_(String(payload?._event||''),()=>adminApiInBook_(session,action,payload)):adminApiInBook_(session,action,payload);}
 function adminApiInBook_(session,action,payload) {
   const email=requireAdmin_(session);payload=payload||{};
+  if(action==='mailWaveStatus')return mailWaveStatus_();
   if(action==='seatingGet')return locked_(()=>seatingGet_(payload));
   if(action==='seatingSave')return locked_(()=>seatingSave_(payload,email));
   if(action==='snapshot') return locked_(()=>{ensureGuestNames_();ensureGuestCategoryColumn_();ensureGuestPreparationColumns_();ensurePaidTicketsColumn_();if(typeof prepareWorkbookGuests_==='function'){prepareWorkbookGuests_();updateWorkbookOverview_();}return snapshot_();});
@@ -56,7 +57,7 @@ function snapshot_() {
   const guests=rs.map(r=>({...guestNames_(r),category:String(r[16]||''),listStatus:isReserve_(r)?'Reserve':'Genodigde',notes:String(r[18]||''),paidTickets:paidTickets_(r),issues:guestIssues_(r),email:String(r[1]),event:String(r[2]),max:Number(r[3]),key:String(r[4]),link:String(r[5]),status:String(r[6]),count:Number(r[7])||0,companions:String(r[8]),updated:r[9]?String(r[9]):'',invited:r[10]?String(r[10]):'',confirmation:String(r[11]),active:truth_(r[12]),delivery:String(r[13])}));
   const events=rows_('Evenementen').slice(1).filter(r=>r[0]).map(r=>({...event_(r[0]),workbookUrl:typeof eventWorkbookUrl_==='function'?eventWorkbookUrl_(r[0]):'',hasWorkbook:!!r[12]}));
   const queue=rows_('Mailwachtrij').slice(1).filter(r=>r[0]).map(r=>({id:r[0],type:r[1],key:r[2],status:r[3],created:String(r[4]),sent:r[5]?String(r[5]):'',error:String(r[6]||'')}));
-  return {categories:guestCategories_(),guests,press:pressEntries_(),events,queue,settings:{url:String(cfg['Publieke URL']||''),name:String(cfg.Afzendernaam||''),replyTo:String(cfg.Antwoordadres||''),sending:truth_(cfg['Verzenden actief'])},quota:mailer.remaining,mailer};
+  return {categories:guestCategories_(),guests,press:pressEntries_(),events,queue,settings:{url:String(cfg['Publieke URL']||''),name:String(cfg.Afzendernaam||''),replyTo:String(cfg.Antwoordadres||''),sending:truth_(cfg['Verzenden actief'])},quota:mailer.remaining,mailer,mailWave:mailWaveStatus_()};
 }
 function textCell_(v) {const s=String(v??'').trim();return /^[=+@\-]/.test(s)?"'"+s:s;}
 function inputGuestNames_(input) {
@@ -159,7 +160,17 @@ function saveMailDesign_(p) {
   const design=createMailEngine_().normalize(p.design),raw=JSON.stringify(design);if(raw.length>45000)throw new Error('De gezamenlijke mailteksten zijn te lang. Gebruik maximaal 45.000 tekens.');
   (typeof centralBook_==='function'?centralBook_():book_()).getSheetByName('Evenementen').getRange(i+1,10).setValue(raw);if(typeof syncEventRow_==='function')syncEventRow_(p.code);return {saved:true};
 }
-function processMailQueue_(){if(typeof sendWorkflowReminders_==='function')sendWorkflowReminders_();if(typeof processAllWorkbooks_==='function')return processAllWorkbooks_();return processCurrentMailQueue_();}
+function mailWaveStatus_(){
+ let saved={};try{saved=JSON.parse(PropertiesService.getScriptProperties().getProperty('MAIL_AUTO_WAVE_V1')||'{}');}catch(e){}
+ const lastStarted=Number(saved.lastStarted)||0,lastFinished=Number(saved.lastFinished)||0,now=Date.now();
+ return {serverNow:now,lastStarted,lastFinished,nextExpected:lastStarted?lastStarted+600000:null,running:lastStarted>lastFinished&&now-lastStarted<360000,intervalSeconds:600,estimated:true};
+}
+function processMailQueue_(e){
+ const automatic=!!e?.triggerUid,props=automatic?PropertiesService.getScriptProperties():null,started=Date.now();
+ if(automatic)props.setProperty('MAIL_AUTO_WAVE_V1',JSON.stringify({lastStarted:started,lastFinished:0}));
+ try{if(typeof sendWorkflowReminders_==='function')sendWorkflowReminders_();if(typeof processAllWorkbooks_==='function')return processAllWorkbooks_();return processCurrentMailQueue_();}
+ finally{if(automatic)props.setProperty('MAIL_AUTO_WAVE_V1',JSON.stringify({lastStarted:started,lastFinished:Date.now()}));}
+}
 function processCurrentMailQueue_() {
   assertSender_();
   sendConfirmations_();
