@@ -77,3 +77,12 @@ foreach(['2026-12-15 12:00:00','2026-03-30 12:00:00','2026-10-26 12:00:00'] as $
     check($counts['timezone']==='Europe/Brussels'&&$counts['weekStartsOn']==='monday','Missing calendar scope');
 }
 echo "Dag- en weektellers met wintertijd en zomergrenzen gecontroleerd.\n";
+
+$bccNow=2000000000.0;$bccHeaders=[];$bccTimes=[];$bccFile='/tmp/jamie-tests/bcc.php';
+$bccClock=function()use(&$bccNow){return $bccNow;};$bccSleep=function($us)use(&$bccNow){$bccNow+=$us/1000000;};
+$bccRelay=new JamieRelay($secret,$bccFile,1800,function($to,$subject,$body,$headers)use(&$bccHeaders,&$bccTimes,&$bccNow){$bccHeaders[]=$headers;$bccTimes[]=$bccNow;return true;},null,$bccClock,$bccSleep);
+for($i=0;$i<15;$i++){$bccMessage=$p;$bccMessage['id']='bcc_confirmation_'.str_pad((string)$i,8,'0',STR_PAD_LEFT);$bccMessage['bccPremiere']=true;$bccRelay->send($bccMessage);}
+check($bccHeaders[0]['Bcc']===JamieRelay::SENDER,'BCC destination is not fixed');check($bccRelay->status()['limits']['minute']['used']===30,'BCC copies do not count toward limits');check($bccTimes[14]-$bccTimes[0]>=56,'BCC messages are not paced');
+$bad=$bccMessage;$bad['bccPremiere']='other@example.com';rejects(fn()=>$bccRelay->send($bad),400);
+$before=count($bccHeaders);$bccRelay->send($bccMessage);check(count($bccHeaders)===$before,'BCC resend duplicated original');
+echo "Vaste BCC, ontvangerlimieten en deduplicatie gecontroleerd.\n";
