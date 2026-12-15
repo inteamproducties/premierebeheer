@@ -161,31 +161,49 @@ function saveMailDesign_(p) {
 }
 function processMailQueue_(){if(typeof sendWorkflowReminders_==='function')sendWorkflowReminders_();if(typeof processAllWorkbooks_==='function')return processAllWorkbooks_();return processCurrentMailQueue_();}
 function processCurrentMailQueue_() {
-  // Always run the trigger in the designated InTeam sender account.
   assertSender_();
   sendConfirmations_();
-  locked_(()=>{
-    const cfg=config_();if(!truth_(cfg['Verzenden actief'])) return;
-    let quota=mailQuota_(),processed=0;const start=Date.now(),rs=rows_('Mailwachtrij'),s=book_().getSheetByName('Mailwachtrij');
-    for(let i=1;i<rs.length&&quota>0&&processed<15&&Date.now()-start<45000;i++) {
-      const job=rs[i];if(job[3]!=='Wachtend')continue;
-      let g;
-      try {
-        g=findGuest_(job[2]);validateGuest_(g.r);const ev=event_(g.r[2]);
-        if((job[1]==='praktisch'?g.r[6]!=='Ja':view_(g.r,ev).closed||!!g.r[6])||(job[1]==='uitnodiging'&&g.r[10])||(job[1]==='herinnering'&&!(g.r[10] instanceof Date))) {
-          s.getRange(i+1,4).setValue('Overgeslagen');s.getRange(i+1,7).setValue('Uitnodiging of antwoord is gewijzigd.');continue;
-        }
-        if(!['uitnodiging','herinnering','praktisch'].includes(job[1]))throw new Error('Onbekend mailtype');
-        // Never automatically retry an ambiguous send.
-        s.getRange(i+1,4).setValue('In behandeling');
-        if(job[1]==='uitnodiging')guestSheet_().getRange(g.row,11).setValue('In behandeling — controleer bij onderbreking');
-        SpreadsheetApp.flush();mail_(g.r,false,cfg,job[1]==='herinnering',job[0],job[1]);quota--;processed++;
-        const stamp=new Date();s.getRange(i+1,4,1,4).setValues([['Verstuurd',job[4],stamp,'']]);
-        const guests=guestSheet_();if(job[1]==='uitnodiging')guests.getRange(g.row,11).setValue(stamp);
-        guests.getRange(g.row,14).setValue(job[1]==='praktisch'?'Praktische info verstuurd aan maildienst':job[1]==='herinnering'?'Herinnering verstuurd aan maildienst':'Uitnodiging verstuurd aan maildienst');
-      } catch(e) {if(e.rateLimited){s.getRange(i+1,4).setValue('Wachtend');if(job[1]==='uitnodiging'&&g)guestSheet_().getRange(g.row,11).setValue(g.r[10]||'');s.getRange(i+1,7).setValue('Minuutlimiet bereikt; wacht op volgende verwerking.');break;}s.getRange(i+1,4).setValue('Fout — controleer');s.getRange(i+1,7).setValue(e.message);processed++;}
-    }
-  });
+  if(!truth_(config_()['Verzenden actief'])||mailQuota_()<1)return;
+  const start=Date.now();
+  for(let processed=0;processed<15&&Date.now()-start<45000;processed++) {
+    const claim=locked_(()=>{
+      const cfg=config_();if(!truth_(cfg['Verzenden actief']))return null;
+      const rs=rows_('Mailwachtrij'),s=book_().getSheetByName('Mailwachtrij');
+      for(let i=1;i<rs.length;i++) {
+        const job=rs[i];if(job[3]!=='Wachtend')continue;
+        let g;
+        try {
+          g=findGuest_(job[2]);validateGuest_(g.r);const ev=event_(g.r[2]);
+          if((job[1]==='praktisch'?g.r[6]!=='Ja':view_(g.r,ev).closed||!!g.r[6])||(job[1]==='uitnodiging'&&g.r[10])||(job[1]==='herinnering'&&!(g.r[10] instanceof Date))) {
+            s.getRange(i+1,4).setValue('Overgeslagen');s.getRange(i+1,7).setValue('Uitnodiging of antwoord is gewijzigd.');continue;
+          }
+          if(!['uitnodiging','herinnering','praktisch'].includes(job[1]))throw new Error('Onbekend mailtype');
+          s.getRange(i+1,4).setValue('In behandeling');
+          if(job[1]==='uitnodiging')guestSheet_().getRange(g.row,11).setValue('In behandeling — controleer bij onderbreking');
+          return {job:job.slice(),guest:g.r.slice(),cfg};
+        }catch(e){s.getRange(i+1,4).setValue('Fout — controleer');s.getRange(i+1,7).setValue(e.message);}
+      }
+      return null;
+    });
+    if(!claim)break;
+    let error=null;
+    try{mail_(claim.guest,false,claim.cfg,claim.job[1]==='herinnering',claim.job[0],claim.job[1]);}catch(e){error=e;}
+    locked_(()=>{
+      const s=book_().getSheetByName('Mailwachtrij'),rs=rows_('Mailwachtrij'),i=rs.findIndex((r,n)=>n>0&&r[0]===claim.job[0]);
+      if(i<1||rs[i][3]!=='In behandeling')throw new Error('De mailstatus is gewijzigd. Controleer de verzending voordat je opnieuw probeert.');
+      const g=findGuestAny_(claim.job[2]),guests=guestSheet_();
+      if(error){
+        s.getRange(i+1,4).setValue(error.rateLimited?'Wachtend':'Fout — controleer');
+        s.getRange(i+1,7).setValue(error.rateLimited?'Verzendlimiet bereikt; wacht op volgende verwerking.':error.message);
+        if(error.rateLimited&&claim.job[1]==='uitnodiging')guests.getRange(g.row,11).setValue(claim.guest[10]||'');
+      }else{
+        const stamp=new Date();s.getRange(i+1,4,1,4).setValues([['Verstuurd',rs[i][4],stamp,'']]);
+        if(claim.job[1]==='uitnodiging')guests.getRange(g.row,11).setValue(stamp);
+        guests.getRange(g.row,14).setValue(claim.job[1]==='praktisch'?'Praktische info verstuurd aan maildienst':claim.job[1]==='herinnering'?'Herinnering verstuurd aan maildienst':'Uitnodiging verstuurd aan maildienst');
+      }
+    });
+    if(error&&error.rateLimited)break;
+  }
 }
 
 function assertSender_() { const expected=PropertiesService.getScriptProperties().getProperty('SENDER_EMAIL');if(!expected||Session.getEffectiveUser().getEmail()!==expected)throw new Error('Verzenden kan alleen vanuit het ingestelde InTeam-afzenderaccount.'); }
