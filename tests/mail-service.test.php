@@ -54,3 +54,26 @@ check(count($attempts)===31&&$attempts[30]-$attempts[29]>=2,'Restart bypassed pa
 $before=count($attempts);$restart->send($p);check(count($attempts)===$before,'Duplicate bypassed idempotency');
 check($restart->status()['limits']['minute']['limit']===30&&$restart->status()['limits']['minute']['intervalSeconds']===2.0,'Pacing status wrong');
 echo "Dertig mails gespreid, herstart en deduplicatie gecontroleerd met fictieve klok.\n";
+
+// Calendar counters use accepted unique ledger entries, Brussels midnight and Monday.
+$counterFile='/tmp/jamie-tests/counters.php';
+foreach(['2026-12-15 12:00:00','2026-03-30 12:00:00','2026-10-26 12:00:00'] as $date){
+    $zone=new DateTimeZone('Europe/Brussels');$clockDate=new DateTimeImmutable($date,$zone);
+    $counterNow=(float)$clockDate->getTimestamp();$day=$clockDate->setTime(0,0);$week=$day->modify('-'.((int)$day->format('N')-1).' days');
+    $seed=[
+        'today'=>['state'=>'accepted','created'=>$day->getTimestamp()],
+        'week'=>['state'=>'accepted','created'=>$week->getTimestamp()],
+        'beforeWeek'=>['state'=>'accepted','created'=>$week->getTimestamp()-1],
+        'uncertain'=>['state'=>'uncertain','created'=>$day->getTimestamp()],
+        'pending'=>['state'=>'pending','created'=>$day->getTimestamp()],
+        'future'=>['state'=>'accepted','created'=>$counterNow+60],
+        'pacedAcrossMidnight'=>['state'=>'accepted','created'=>$day->getTimestamp()-1,'submittedAt'=>$day->getTimestamp()]
+    ];
+    file_put_contents($counterFile,"<?php exit; ?>\n".json_encode($seed));
+    $counter=new JamieRelay($secret,$counterFile,1800,fn()=>true,null,fn()=>$counterNow);
+    $counts=$counter->status()['sent'];
+    check($counts['today']===($day==$week?3:2),'Wrong Brussels day count');
+    check($counts['week']===3,'Wrong Monday week count');
+    check($counts['timezone']==='Europe/Brussels'&&$counts['weekStartsOn']==='monday','Missing calendar scope');
+}
+echo "Dag- en weektellers met wintertijd en zomergrenzen gecontroleerd.\n";
