@@ -3,7 +3,7 @@
 const p=new URLSearchParams(location.hash.slice(1)),title=p.get('title')||'',start=new Date(p.get('start')),end=new Date(p.get('end')),locationText=p.get('location')||'',details=p.get('details')||'';
 const valid=title&&title.length<300&&locationText.length<1000&&details.length<3000&&Number.isFinite(+start)&&Number.isFinite(+end)&&end>start&&end-start<=86400000;
 function calendarFile(){
- const esc=s=>s.replace(/\\/g,'\\\\').replace(/\r?\n/g,'\\n').replace(/;/g,'\\;').replace(/,/g,'\\,'),stamp=d=>d.toISOString().replace(/[-:]/g,'').replace('.000','');
+ const esc=s=>s.replace(/\\/g,'\\\\').replace(/\r\n|\r|\n/g,'\\n').replace(/;/g,'\\;').replace(/,/g,'\\,'),stamp=d=>d.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}Z$/,'Z');
  let hash=5381;for(const c of title+start.toISOString()+locationText)hash=((hash*33)^c.charCodeAt(0))>>>0;
  const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//InTeam Producties//Premierebeheer//NL','CALSCALE:GREGORIAN','METHOD:PUBLISH','BEGIN:VEVENT','UID:'+hash+'@premiere.inteam-producties.be','DTSTAMP:'+stamp(new Date()),'DTSTART:'+stamp(start),'DTEND:'+stamp(end),'SUMMARY:'+esc(title),'LOCATION:'+esc(locationText),'DESCRIPTION:'+esc(details),'END:VEVENT','END:VCALENDAR'];
  const encoder=new TextEncoder();return lines.map(line=>{let out='',column=0;for(const c of line){const bytes=encoder.encode(c).length;if(column+bytes>75){out+='\r\n ';column=1;}out+=c;column+=bytes;}return out;}).join('\r\n')+'\r\n';
